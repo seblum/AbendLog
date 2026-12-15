@@ -211,9 +211,10 @@ canvas { display: block; width: 100%; }
   .habit-tabs .icon { display: none; }
   .chart-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
   .range-note, .range-note small { text-align: left; }
-  .table-card { margin-top: 13px; padding: 18px 10px; }
+  .table-card { margin-top: 13px; padding: 18px 8px; }
   .entries-table { font-size: 12px; }
-  .entries-table thead th { padding-inline: 1px; font-size: 10px; }
+  .table-card h2 { font-size: 24px; white-space: nowrap; }
+  .entries-table thead th { padding-inline: 0; font-size: 9px; letter-spacing: -.1px; }
   .entries-table thead .icon { display: block; margin: 0 auto 2px; }
   .entries-table td, .entries-table tbody [scope="row"] { height: 34px; padding: 2px 1px; }
   .entries-table .table-link { font-size: 12px; }

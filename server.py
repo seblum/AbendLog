@@ -35,16 +35,18 @@ CREATE TABLE IF NOT EXISTS entries (
     username TEXT NOT NULL, date TEXT NOT NULL,
     sleepMinutes INTEGER NOT NULL, waterBand INTEGER NOT NULL,
     meat INTEGER NOT NULL, alcohol INTEGER NOT NULL, sport INTEGER NOT NULL,
-    coffeeCups INTEGER, version INTEGER NOT NULL, PRIMARY KEY (username, date)
+    coffeeCups INTEGER, sweets INTEGER, version INTEGER NOT NULL, PRIMARY KEY (username, date)
 );
 """
 
 
 def prepare(db):
     db.executescript(SCHEMA)
-    # Journals from before coffee tracking keep their entries without a value.
-    if "coffeeCups" not in {row[1] for row in db.execute("PRAGMA table_info(entries)")}:
-        db.execute("ALTER TABLE entries ADD COLUMN coffeeCups INTEGER")
+    # Habits added later have no value in older entries.
+    existing = {row[1] for row in db.execute("PRAGMA table_info(entries)")}
+    for column in ("coffeeCups", "sweets"):
+        if column not in existing:
+            db.execute(f"ALTER TABLE entries ADD COLUMN {column} INTEGER")
 
 
 def password_digest(password, salt):
@@ -96,13 +98,13 @@ def authenticate(db, path, body):
 def list_entries(db, user, params):
     start, end = date_range(params)
     rows = db.execute("""
-        SELECT date,sleepMinutes,waterBand,coffeeCups,meat,alcohol,sport,version FROM entries
+        SELECT date,sleepMinutes,waterBand,coffeeCups,meat,sweets,alcohol,sport,version FROM entries
         WHERE username=? AND date BETWEEN ? AND ? ORDER BY date
     """, (user, start, end))
     entries = []
     for row in rows:
         entry = {key: row[key] for key in row.keys() if row[key] is not None}
-        entries.append({**entry, **{key: bool(row[key]) for key in ("meat", "alcohol", "sport")}})
+        entries.append({key: bool(value) if key in ("meat", "sweets", "alcohol", "sport") else value for key, value in entry.items()})
     return {"entries": entries}
 
 
@@ -111,14 +113,14 @@ def save_entry(db, user, day, body):
     params = {**entry, "username": user}
     if entry["version"] == 0:
         result = db.execute("""
-            INSERT INTO entries (username,date,sleepMinutes,waterBand,coffeeCups,meat,alcohol,sport,version)
-            VALUES (:username,:date,:sleepMinutes,:waterBand,:coffeeCups,:meat,:alcohol,:sport,1)
+            INSERT INTO entries (username,date,sleepMinutes,waterBand,coffeeCups,meat,sweets,alcohol,sport,version)
+            VALUES (:username,:date,:sleepMinutes,:waterBand,:coffeeCups,:meat,:sweets,:alcohol,:sport,1)
             ON CONFLICT(username,date) DO NOTHING
         """, params)
     else:
         result = db.execute("""
             UPDATE entries SET sleepMinutes=:sleepMinutes, waterBand=:waterBand, coffeeCups=:coffeeCups,
-                meat=:meat, alcohol=:alcohol, sport=:sport, version=version+1
+                meat=:meat, sweets=:sweets, alcohol=:alcohol, sport=:sport, version=version+1
             WHERE username=:username AND date=:date AND version=:version
         """, params)
     if result.rowcount != 1:

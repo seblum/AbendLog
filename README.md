@@ -1,6 +1,6 @@
 # AbendLog
 
-A private evening habit journal for seblum. Each calendar date has one editable check-in for sleep, water, coffee, sport, meat and alcohol. Trends show 7, 30, 90 or 365 days ending on the date you choose. Missing dates appear as gaps.
+A private evening habit journal for seblum. Each calendar date has one editable check-in for sleep, water, coffee, sport, meat, sweets and alcohol. Trends show 7, 30, 90 or 365 days ending on the date you choose. Missing dates appear as gaps.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ Open the site and choose a password for the local `seblum` account. Returning vi
 
 The server listens on loopback. Personal entries, password hashes and sessions live in `.abendlog/journal.sqlite3`, excluded from Git. Stop the server before copying this file for a backup. Run `python3 server.py --reset-password` to change the local password and revoke existing sessions. Use `--port` and `--database` for a separate local instance.
 
-Sleep is stored in minutes. Water is stored as a range. Pick the highest threshold you passed. Exactly 2 L belongs in the **>1 L** range. Coffee is a number of cups from 0 to 30. Entries from before coffee tracking have no value until you edit them. Sport, meat and alcohol each take an explicit yes or no. Saving an existing date updates it, and simultaneous edits raise a conflict so you can reload the latest version.
+Sleep is stored in minutes. Water is stored as a range. Pick the highest threshold you passed. Exactly 2 L belongs in the **>1 L** range. Coffee is a number of cups from 0 to 30. Sport, meat, sweets and alcohol each take an explicit yes or no. Entries from before coffee or sweets tracking have no value for them until you edit them. Saving an existing date updates it, and simultaneous edits raise a conflict so you can reload the latest version.
 
 ## Service and infrastructure
 

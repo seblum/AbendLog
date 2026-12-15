@@ -120,6 +120,7 @@ function entryForm() {
     ${field("coffeeCups", "Cups you drank today", stepper("coffeeCups", entry?.coffeeCups, "cup", "Cups of coffee"))}
     ${field("sport", "Did you exercise?", segments("sport", boolOptions, entry?.sport, "Did you exercise?"))}
     ${field("meat", "Did you eat meat?", segments("meat", boolOptions, entry?.meat, "Did you eat meat?"))}
+    ${field("sweets", "Did you eat sweets?", segments("sweets", boolOptions, entry?.sweets, "Did you eat sweets?"))}
     ${field("alcohol", "Did you drink alcohol?", segments("alcohol", boolOptions, entry?.alcohol, "Did you drink alcohol?"))}
     <div class="form-footer"><div id="save-message" class="feedback" role="status">${escape(message)}</div>
       <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div>
@@ -372,7 +373,7 @@ root.addEventListener("submit", async event => {
     return;
   }
   const entry = {sleepMinutes, waterBand: Number(fields.get("waterBand")), coffeeCups: Number(fields.get("coffeeCups")), version: Number(form.dataset.version)};
-  for (const id of ["sport", "meat", "alcohol"]) entry[id] = fields.get(id) === "true";
+  for (const id of ["sport", "meat", "sweets", "alcohol"]) entry[id] = fields.get(id) === "true";
   saving = true;
   form.inert = true;
   setFeedback("save-message", "Saving…");
