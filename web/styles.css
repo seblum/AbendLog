@@ -77,11 +77,10 @@ small, .stat-label { font-size: 13px; }
 .date-picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .date-picker:focus-within { outline: 2px solid #c5d9ff; }
 .today-btn { padding: 0 9px; font-size: 13px; }
-.journal-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(275px, .85fr); gap: 21px; align-items: start; margin-top: 21px; }
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: 17px; }
-.entry-card { padding: 24px 27px 19px; }
+.entry-card { max-width: 760px; margin: 21px auto 0; padding: 24px 27px 19px; }
 .card h2 { font: 400 28px/1.22 var(--serif); letter-spacing: -.035em; }
-.card-head, .side-title, .form-footer, .field-intro, .entry-row, .chart-heading, .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.card-head, .form-footer, .field-intro, .entry-row, .chart-heading, .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .card-head { margin-bottom: 9px; }
 .entry-state { display: inline-flex; align-items: center; gap: 3px; color: #5a6780; font-size: 12px; font-weight: 560; }
 .entry-state.saved { color: #2d598b; }
@@ -111,29 +110,11 @@ small, .stat-label { font-size: 13px; }
 .stepper span { min-width: 30px; margin-left: 4px; font-size: 12px; color: var(--muted); }
 .form-footer { min-height: 68px; padding-top: 16px; }
 .form-footer .primary { flex: none; }
-.side-stack { display: grid; gap: 18px; }
-.overview-card, .history-card { padding: 22px 23px; }
-.side-title, .overview-card .stat { margin-bottom: 2px; }
-.side-title h2, .history-card h2 { font-size: 24px; }
-.tile.mini { width: 31px; height: 31px; border-radius: 9px; }
-.tile.mini .icon { width: 16px; }
 .stat { font: 500 37px/1.15 var(--serif); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.overview-card .stat { margin-top: 14px; }
 canvas { display: block; width: 100%; }
-.mini-chart { height: 95px; margin: 12px 0 9px; }
 .text-btn, .table-link { color: var(--blue); font-size: 13px; font-weight: 580; padding: 4px 0; }
 .text-btn:hover, .table-link:hover { text-decoration: underline; }
 .text-btn .icon { width: 16px; }
-.recent { list-style: none; padding: 0; margin: 8px 0 -7px; }
-.recent li + li { border-top: 1px solid #e7ecf4; }
-.recent button { width: 100%; display: flex; align-items: center; gap: 11px; text-align: left; padding: 10px 0; }
-.recent button:hover strong { color: var(--blue); }
-.date-stamp { min-width: 38px; height: 42px; padding: 4px; display: grid; align-content: center; justify-items: center; border-radius: 7px; background: #edf2fa; font-size: 10px; color: #405c85; line-height: 1.1; }
-.date-stamp b { font-size: 15px; font-weight: 600; }
-.recent strong, .recent small, .range-note small { display: block; }
-.recent strong { font-size: 13px; font-weight: 600; }
-.recent small { font-size: 12px; }
-.recent .icon { margin-left: auto; width: 15px; color: #8190a3; }
 .empty-copy { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .status-card, .trends-card { margin-top: 21px; padding: 27px; }
 .trends-card .card-head { margin-bottom: 19px; }
@@ -173,13 +154,10 @@ canvas { display: block; width: 100%; }
 @media (max-width: 1040px) {
   .top-inner { gap: 26px; padding-inline: 25px; }
   .journal-shell { padding-inline: 25px; }
-  .journal-grid { gap: 15px; grid-template-columns: minmax(0, 1.8fr) minmax(242px, .9fr); }
-  .entry-card, .overview-card, .history-card { padding-inline: 18px; }
+  .entry-card { padding-inline: 18px; }
   .entry-row:has([name="waterBand"]) { flex-wrap: wrap; }
 }
 @media (max-width: 760px) {
-  .journal-grid { grid-template-columns: 1fr; }
-  .side-stack { grid-template-columns: 1fr 1fr; gap: 14px; }
   .hero { min-height: 157px; padding: 22px; }
   .date-tools { align-self: flex-end; }
   .top-inner { min-height: 65px; gap: 15px; }
@@ -194,10 +172,9 @@ canvas { display: block; width: 100%; }
   .hero { flex-direction: column; align-items: flex-start; gap: 15px; padding: 22px 18px 17px; border-radius: 15px; }
   .hero-inner p { margin-top: 5px; font-size: 14px; }
   .date-tools { align-self: flex-start; }
-  .journal-grid, .trends-card { margin-top: 13px; }
+  .entry-card, .trends-card { margin-top: 13px; }
   .card { border-radius: 14px; }
-  .entry-card, .overview-card, .history-card, .trends-card { padding: 18px 15px; }
-  .side-stack { grid-template-columns: 1fr; }
+  .entry-card, .trends-card { padding: 18px 15px; }
   .entry-row { min-height: 72px; }
   .entry-row:has([name="waterBand"]) { display: grid; gap: 10px; }
   .segments [name="waterBand"] + span { min-width: 44px; }
