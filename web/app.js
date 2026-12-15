@@ -346,6 +346,16 @@ root.addEventListener("submit", async event => {
   }
 });
 
+// The Android app can stay open overnight. Move an untouched check-in to the new day.
+let shownToday = dayKey();
+document.addEventListener("visibilitychange", () => {
+  const today = dayKey();
+  if (document.hidden || today === shownToday) return;
+  const wasToday = day === shownToday;
+  shownToday = today;
+  if (auth.username && wasToday && !dirty && !saving) selectDay(today);
+});
+
 window.addEventListener("beforeunload", event => {
   if (dirty) { event.preventDefault(); event.returnValue = ""; }
 });

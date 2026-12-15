@@ -1,8 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="me.seblum.abendlog">
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application android:label="AbendLog" android:icon="@drawable/journal"
-                 android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="me.seblum.abendlog.LaunchActivity" android:exported="true"
-                  android:noHistory="true" android:excludeFromRecents="true">
+                 android:allowBackup="false" android:networkSecurityConfig="@xml/network"
+                 android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- Handling these changes here keeps an unsaved entry when the phone rotates. -->
+        <activity android:name="me.seblum.abendlog.JournalActivity" android:exported="true"
+                  android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+                  android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
