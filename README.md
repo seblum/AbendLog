@@ -60,19 +60,15 @@ Create the key once and store its values. Keep the keystore file and its passwor
 ```sh
 keytool -genkeypair -keystore abendlog-release.jks -alias abendlog -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=AbendLog"
 base64 < abendlog-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R seblum/AbendLog
-gh secret set ANDROID_KEY_ALIAS -R seblum/AbendLog --body abendlog
 gh secret set ANDROID_STORE_PASSWORD -R seblum/AbendLog
-gh secret set ANDROID_KEY_PASSWORD -R seblum/AbendLog
 ```
 
-The last two commands ask for the value. Enter the keystore password both times.
+The last command asks for the keystore password.
 
 | Secret | Value |
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | Base64-encoded release keystore |
-| `ANDROID_KEY_ALIAS` | Signing key alias |
 | `ANDROID_STORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_PASSWORD` | Signing key password |
 
 A release tag such as `v0.1.0` builds and verifies the signed APK and attaches it to the GitHub Release. Each higher semantic version produces a higher Android version code. Once the first release is published, enter the AbendLog GitHub repository URL in Obtainium's **Add App** screen. For a private repository, configure a GitHub token in Obtainium with read access to that repository. [Obtainium](https://github.com/ImranR98/Obtainium) · [Android APK signing](https://developer.android.com/tools/apksigner)
 
