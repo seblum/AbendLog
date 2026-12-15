@@ -160,16 +160,16 @@ canvas { display: block; width: 100%; }
 .entries-table thead .icon { width: 16px; height: 16px; margin-right: 6px; color: #365bab; }
 .entries-table tr > :first-child { text-align: left; }
 .entries-table .month th { padding: 18px 3px 6px; font: 400 20px/1.2 var(--serif); }
-.entries-table td, .entries-table tbody [scope="row"] { padding: 2px 3px; text-align: center; }
+.entries-table td, .entries-table tbody [scope="row"] { height: 38px; padding: 2px 3px; border-bottom: 1px solid #fff; text-align: center; white-space: nowrap; }
+.entries-table td { border-left: 1px solid #fff; color: #1c2b22; }
 .entries-table tbody tr > [scope="row"] { text-align: left; }
 .entries-table .table-link { font-size: 14px; white-space: nowrap; }
-.rate { display: block; padding: 7px 2px; border-radius: 7px; color: #1c2b22; white-space: nowrap; }
 .rate-0 { background: #b5dfbd; }
 .rate-1 { background: #dcecb4; }
 .rate-2 { background: #fbe9a3; }
 .rate-3 { background: #f9cb9d; }
 .rate-4 { background: #f2aca6; }
-.rate-none { color: var(--muted); }
+.entries-table .rate-none { background: #f4f6fa; color: var(--muted); }
 @media (max-width: 1040px) {
   .top-inner { gap: 26px; padding-inline: 25px; }
   .journal-shell { padding-inline: 25px; }
@@ -215,7 +215,7 @@ canvas { display: block; width: 100%; }
   .entries-table { font-size: 12px; }
   .entries-table thead th { padding-inline: 1px; font-size: 10px; }
   .entries-table thead .icon { display: block; margin: 0 auto 2px; }
-  .entries-table td, .entries-table tbody [scope="row"] { padding: 2px 1px; }
+  .entries-table td, .entries-table tbody [scope="row"] { height: 34px; padding: 2px 1px; }
   .entries-table .table-link { font-size: 12px; }
   .entries-table thead th:first-child { width: 15%; }
   .entries-table thead th:nth-child(2) { width: 17%; }

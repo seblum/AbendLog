@@ -168,7 +168,7 @@ function entriesTable() {
     return `${heading}<tr><th scope="row"><button class="table-link" data-day="${e.date}" aria-label="Edit ${fullDate(e.date)}">${shortDate(e.date, {weekday: "short", day: "numeric"})}</button></th>
       ${columns.map(([id]) => {
         const text = e[id] === undefined ? "–" : id === "waterBand" ? waterLabels[e[id]] : id === "coffeeCups" ? String(e[id]) : valueText(id, e[id]);
-        return `<td><span class="rate rate-${rating(id, e[id]) ?? "none"}">${escape(text)}</span></td>`;
+        return `<td class="rate-${rating(id, e[id]) ?? "none"}">${escape(text)}</td>`;
       }).join("")}</tr>`;
   }).join("");
   return `<section class="card table-card"><div class="card-head"><h2>Daily values</h2>
