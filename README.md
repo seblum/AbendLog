@@ -18,26 +18,17 @@ Sleep is stored in minutes. Water is stored as a range. Pick the highest thresho
 
 ## Service and infrastructure
 
-This repository owns the website in `web/`, the Lambda handler in `api/`, and the deployable [API ZIP](api/dist/abendlog-api.zip). Rebuild it after changing the handler or shared validation.
+This repository owns the website in `web/`, the local preview server and the Android launcher. The API source, its Lambda bundle and the AWS infrastructure live in `iac-aws-cloud/stacks/abendlog-backend`.
 
-```sh
-python3 scripts/bundle_api.py
-git hash-object api/dist/abendlog-api.zip
-```
-
-Commit the ZIP with its source. Use its Git blob ID and SHA-256 digest in `iac-aws-cloud/stacks/abendlog-backend/artifact.json`. IaC reads the pinned artifact from this repository. For a local Terraform plan with the repos in different parent directories, set this environment variable from the AbendLog checkout.
-
-```sh
-export TF_VAR_abendlog_api_bundle="$PWD/api/dist/abendlog-api.zip"
-```
+The local server validates entries with `model.py`, a copy of the API's contract. Apply validation changes to both copies.
 
 The IaC stack provisions a Cognito user pool, a JWT-authorized HTTP API, Lambda, a DynamoDB table, a private S3 bucket and CloudFront. Each DynamoDB entry uses the signed-in user's Cognito subject and the ISO calendar date as its key. The cloud website uses the authorization-code flow with PKCE. The local SQLite database and the cloud table have independent account and data lifecycles. [Cognito authorization code flow](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
 
 ### Publishing the website
 
-Once the service repository is on GitHub, the IaC repo can fetch its pinned Git blob. For a private service repository, set the IaC repository secret `ABENDLOG_CONTENTS_TOKEN` to a token with read-only Contents access to AbendLog. After reviewing and deploying the stack, create `seblum` as an admin-invited Cognito user with your email. The hosted sign-in page handles the initial password change.
+After reviewing and deploying the stack, create `seblum` as an admin-invited Cognito user with your email. The hosted sign-in page handles the initial password change.
 
-Terraform writes the public `config.json` used by the cloud website. From the service checkout, publish the static files to the stack's bucket using an AWS profile with access to that deployment.
+Terraform writes the public `config.json` used by the cloud website. From this checkout, publish the static files to the stack's bucket using an AWS profile with access to that deployment.
 
 ```sh
 stack=/path/to/iac-aws-cloud/stacks/abendlog-backend
@@ -79,7 +70,7 @@ A release tag such as `v0.1.0` builds and verifies the signed APK and attaches i
 python3 -m unittest discover -s tests -v
 ```
 
-The local HTTP tests use a temporary database. Install `boto3` in your development environment to include the Lambda contract suite. Those tests mock DynamoDB. CI also rebuilds the service-owned ZIP and checks it against the committed file.
+The local HTTP tests use a temporary database. The Lambda tests run in `iac-aws-cloud`.
 
 Run `npm test` with Node.js 22 or newer to exercise the cloud sign-in, token refresh and logout against a simulated Cognito endpoint.
 
