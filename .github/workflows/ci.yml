@@ -1,0 +1,65 @@
+name: Verify and deploy frontend
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Check JavaScript syntax
+        run: for file in web/*.js; do node --input-type=module --check < "$file"; done
+      - name: Assemble website
+        run: cp -R web dist
+      - name: Add release identity
+        run: printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend
+          path: dist/
+          retention-days: 7
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ROLE != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: abendlog-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: eu-central-1
+      FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: dist/
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: eu-central-1
+      - name: Publish and verify
+        run: bash scripts/deploy.sh
+      - name: Release summary
+        run: |
+          printf 'Deployed [%s](%s) from `%s`.\n' "$FRONTEND_URL" "$FRONTEND_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
