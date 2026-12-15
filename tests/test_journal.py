@@ -10,9 +10,9 @@ from contextlib import closing
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 
-from server import JournalHandler, SCHEMA
+from server import JournalHandler, list_entries, prepare, save_entry
 
-ENTRY = {"meat": False, "alcohol": False, "sport": True, "sleepMinutes": 445, "waterBand": 2, "version": 0}
+ENTRY = {"meat": False, "alcohol": False, "sport": True, "sleepMinutes": 445, "waterBand": 2, "coffeeCups": 3, "version": 0}
 WINDOW = "/entries?from=2024-02-01&to=2024-03-01"
 
 
@@ -27,7 +27,7 @@ class LocalJournalTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         database = Path(folder.name) / "journal.sqlite3"
         with closing(sqlite3.connect(database)) as db:
-            db.executescript(SCHEMA)
+            prepare(db)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), SilentHandler)
         self.server.database = database
         worker = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": .025}, daemon=True)
@@ -80,8 +80,23 @@ class LocalJournalTest(unittest.TestCase):
     def test_calendar_boundaries_values_and_origin(self):
         self.setup_login()
         self.assertEqual(self.request("PUT", "/entries/2025-02-29", ENTRY)[0], 400)
-        for field, value in (("alcohol", 0), ("sport", None), ("waterBand", True), ("waterBand", 5), ("sleepMinutes", 1441)):
+        for field, value in (("alcohol", 0), ("sport", None), ("waterBand", True), ("waterBand", 5), ("coffeeCups", 31), ("coffeeCups", None), ("sleepMinutes", 1441)):
             self.assertEqual(self.request("PUT", "/entries/2024-02-29", {**ENTRY, field: value})[0], 400)
         self.assertEqual(self.request("GET", "/entries?from=2023-01-01&to=2025-01-01")[0], 400)
         self.assertEqual(self.request("PUT", "/entries/2024-02-29", ENTRY, {"Origin": "https://another.example"})[0], 403)
         self.assertEqual(self.request("GET", WINDOW)[1]["entries"], [])
+
+    def test_journal_from_before_coffee_tracking_keeps_its_entries(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("""CREATE TABLE entries (username TEXT NOT NULL, date TEXT NOT NULL, sleepMinutes INTEGER NOT NULL,
+                waterBand INTEGER NOT NULL, meat INTEGER NOT NULL, alcohol INTEGER NOT NULL, sport INTEGER NOT NULL,
+                version INTEGER NOT NULL, PRIMARY KEY (username, date))""")
+            db.execute("INSERT INTO entries VALUES ('seblum','2024-02-28',400,1,0,0,1,1)")
+            prepare(db)
+            prepare(db)
+            window = {"from": "2024-02-28", "to": "2024-02-28"}
+            old = list_entries(db, "seblum", window)["entries"][0]
+            self.assertNotIn("coffeeCups", old)
+            save_entry(db, "seblum", "2024-02-28", {**old, "coffeeCups": 2})
+            self.assertEqual(list_entries(db, "seblum", window)["entries"], [{**old, "coffeeCups": 2, "version": 2}])

@@ -33,6 +33,31 @@ jobs:
           path: dist/
           retention-days: 7
 
+  # Releases are built from tags by android.yml. This catches build problems earlier.
+  android:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install build tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Build a release with a throwaway key
+        env:
+          ABENDLOG_SITE_URL: https://abendlog.seblum.me/
+          ANDROID_KEY_ALIAS: throwaway
+          ANDROID_STORE_PASSWORD: throwaway
+          ANDROID_KEY_PASSWORD: throwaway
+        run: |
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/throwaway.jks"
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -alias throwaway -keyalg RSA -keysize 2048 \
+            -validity 1 -dname "CN=Throwaway" -storepass:env ANDROID_STORE_PASSWORD
+          python3 android/build.py --release --version 0.0.1
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging android/build/AbendLog-0.0.1.apk
+
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ROLE != ''

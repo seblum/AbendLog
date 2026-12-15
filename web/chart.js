@@ -17,10 +17,11 @@ export function mountChart(canvas, entries, end, days, habit, compact = false) {
   let plot;
   const sleep = habit === "sleepMinutes";
   const water = habit === "waterBand";
+  const coffee = habit === "coffeeCups";
   const numbers = points.filter(p => p.value !== undefined).map(p => Number(p.value));
   const min = sleep && numbers.length ? Math.max(0, Math.floor(Math.min(...numbers) / 120) * 2 - 2) : 0;
-  const max = sleep ? Math.min(24, Math.max(min + 4, numbers.length ? Math.ceil(Math.max(...numbers) / 120) * 2 : 10)) : water ? 4 : 1;
-  const ticks = sleep ? [min, (min + max) / 2, max] : water ? [0, 1, 2, 3, 4] : [0, 1];
+  const max = sleep ? Math.min(24, Math.max(min + 4, numbers.length ? Math.ceil(Math.max(...numbers) / 120) * 2 : 10)) : water ? 4 : coffee ? Math.max(4, Math.ceil(Math.max(0, ...numbers) / 2) * 2) : 1;
+  const ticks = sleep ? [min, (min + max) / 2, max] : water ? [0, 1, 2, 3, 4] : coffee ? [0, max / 2, max] : [0, 1];
 
   function draw() {
     const width = Math.round(canvas.clientWidth);
@@ -48,7 +49,7 @@ export function mountChart(canvas, entries, end, days, habit, compact = false) {
       ctx.stroke();
       ctx.textAlign = "right";
       ctx.fillStyle = "#566780";
-      ctx.fillText(sleep ? tick + "h" : water ? waterLabels[tick] : tick ? "Yes" : "No", left - 6, y(tick) + 3);
+      ctx.fillText(sleep ? tick + "h" : water ? waterLabels[tick] : coffee ? String(tick) : tick ? "Yes" : "No", left - 6, y(tick) + 3);
     }
     const labels = days === 7 ? [0, 1, 2, 3, 4, 5, 6] : [0, Math.floor(days / 3), Math.floor(2 * days / 3), days - 1];
     for (const i of labels) {
