@@ -1,0 +1,8 @@
+.abendlog/
+__pycache__/
+*.py[cod]
+.DS_Store
+android/build/
+*.jks
+*.keystore
+local.properties
