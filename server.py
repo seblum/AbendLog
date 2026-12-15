@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-from api.model import Problem, check_entry, conflict, date_range, read_json
+from model import Problem, check_entry, conflict, date_range, read_json
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "web"

@@ -1,4 +1,4 @@
-"""The check-in contract used by SQLite, Lambda and the website."""
+"""The check-in contract for the local server. Keep in sync with abendlog-backend/api in iac-aws-cloud."""
 
 import json
 import re
