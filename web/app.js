@@ -21,6 +21,7 @@ let loadError = "";
 let message = "";
 let dirty = false;
 let saving = false;
+let unfolded = false;
 
 function header() {
   const nav = `<nav aria-label="Journal">
@@ -110,8 +111,11 @@ function entryForm() {
   const entry = entries.find(e => e.date === day);
   const sleep = entry?.sleepMinutes;
   const boolOptions = [[false, "No"], [true, "Yes"]];
-  const status = entry ? "Saved" : "New entry";
-  return `<section class="card entry-card"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state ${entry ? "saved" : ""}">${entry ? icon("check") : ""}${status}</span></div>
+  // A saved day is folded until you want to change it.
+  const [open, close] = entry ?
+    [`<details class="card entry-card saved" ${unfolded ? "open" : ""}><summary class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state saved">${icon("check")}Saved</span><span class="fold">Edit${icon("down")}</span></summary>`, "</details>"] :
+    ['<section class="card entry-card"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state">New entry</span></div>', "</section>"];
+  return `${open}
     <form id="entry" data-version="${entry?.version || 0}">
     ${field("sleepMinutes", "Last night's sleep", `<div class="sleep-inputs">
       <label><input aria-label="Hours of sleep" name="hours" type="number" inputmode="numeric" min="0" max="24" step="1" required placeholder="0" value="${sleep === undefined ? "" : Math.floor(sleep / 60)}"><span>h</span></label>
@@ -124,7 +128,7 @@ function entryForm() {
     ${field("alcohol", "Did you drink alcohol?", segments("alcohol", boolOptions, entry?.alcohol, "Did you drink alcohol?"))}
     <div class="form-footer"><div id="save-message" class="feedback" role="status">${escape(message)}</div>
       <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div>
-    </form></section>`;
+    </form>${close}`;
 }
 
 function trends() {
@@ -137,11 +141,9 @@ function trends() {
       `<button aria-pressed="${habit === id}" data-habit="${id}">${icon(h.icon)}${h.label}</button>`).join("")}</div>
     <div class="chart-heading"><div><div class="stat">${escape(stat.number)}</div><span class="stat-label">${escape(stat.label)}</span></div>
       <div class="range-note">${shortDate(first, {day: "numeric", month: "short", year: "numeric"})} – ${shortDate(day, {day: "numeric", month: "short", year: "numeric"})}<small>${range.length} of ${period} days logged</small></div></div>
-    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${period} days. Use left and right arrow keys to inspect dates. Daily values are also in the table below."></canvas>
+    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${period} days. Use left and right arrow keys to inspect dates. Daily values are also in the Entries tab."></canvas>
     <div class="chart-foot"><small>Gaps are unlogged dates.</small><output id="chart-value" aria-live="polite"></output></div>
-    ${range.length ? `<details class="values"><summary>View daily values</summary><table><thead><tr><th>Date</th><th>${habits[habit].label}</th></tr></thead><tbody>
-      ${[...range].reverse().map(e => `<tr><td><button class="table-link" data-day="${e.date}">${escape(shortDate(e.date, {day: "numeric", month: "short", year: "numeric"}))}</button></td><td>${escape(valueText(habit, e[habit]))}</td></tr>`).join("")}
-    </tbody></table></details>` : '<p class="empty-copy">Save a check-in or choose an earlier period to see your history.</p>'}
+    ${range.length ? "" : '<p class="empty-copy">Save a check-in or choose an earlier period to see your history.</p>'}
   </section>`;
 }
 
@@ -243,7 +245,7 @@ function canLeave() {
   return !dirty || window.confirm("Discard your unsaved changes for " + shortDate(day) + "?");
 }
 
-async function selectDay(next, nextView = view) {
+async function selectDay(next, nextView = view, edit = false) {
   if (saving || !next || !/^\d{4}-\d{2}-\d{2}$/.test(next) || next > dayKey()) {
     const picker = document.getElementById("day");
     if (picker) picker.value = day;
@@ -256,6 +258,7 @@ async function selectDay(next, nextView = view) {
   }
   day = next;
   view = nextView;
+  unfolded = edit;
   await loadJournal();
 }
 
@@ -275,6 +278,7 @@ root.addEventListener("click", async event => {
   } else if (page && page !== view && canLeave()) {
     dirty = false;
     message = "";
+    unfolded = false;
     const reload = view === "entries" || loadError;
     view = page;
     if (page === "entries") await loadAllEntries();
@@ -288,7 +292,7 @@ root.addEventListener("click", async event => {
     const next = offset(day, Number(delta));
     await selectDay(next > dayKey() ? dayKey() : next);
   } else if (target) {
-    await selectDay(target, "checkin");
+    await selectDay(target, "checkin", true);
   } else if (action === "today") {
     await selectDay(dayKey());
   } else if (action === "logout" && canLeave()) {
@@ -303,6 +307,7 @@ root.addEventListener("click", async event => {
       renderLogin();
     } catch (error) { window.alert(error.message); }
   } else if (action === "reload" && canLeave()) {
+    unfolded = true;
     await (view === "entries" ? loadAllEntries() : loadJournal());
   } else if (action === "restart") {
     await boot();
@@ -327,6 +332,7 @@ root.addEventListener("input", event => {
   const form = document.getElementById("entry");
   form.elements.hours.setCustomValidity("");
   document.getElementById("entry-state").className = "entry-state";
+  form.closest(".entry-card").classList.remove("saved");
   setFeedback("entry-state", "Unsaved");
   setFeedback("save-message", "");
 });
@@ -368,6 +374,7 @@ root.addEventListener("submit", async event => {
     const saved = await entriesRequest("/entries/" + day, entry);
     entries = entries.filter(e => e.date !== day).concat(saved).sort((a, b) => a.date.localeCompare(b.date));
     dirty = false;
+    unfolded = false;
     message = "Entry saved for " + shortDate(day) + ".";
     renderJournal();
   } catch (error) {

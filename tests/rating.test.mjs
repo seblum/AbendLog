@@ -8,7 +8,7 @@ test("rates values from good (0) to bad (4)", () => {
   assert.deepEqual(rate("sleepMinutes", [419, 389, 359, 299, 0]), [1, 2, 3, 4, 4]);
   assert.deepEqual(rate("sleepMinutes", [541, 571, 601, 661]), [1, 2, 3, 4]);
   assert.deepEqual(rate("waterBand", [0, 1, 2, 3, 4]), [4, 2, 0, 0, 0]);
-  assert.deepEqual(rate("coffeeCups", [0, 2, 3, 4, 5, 6, 30]), [0, 0, 1, 2, 3, 4, 4]);
+  assert.deepEqual(rate("coffeeCups", [0, 1, 2, 3, 4, 5, 30]), [0, 0, 1, 2, 3, 4, 4]);
   assert.deepEqual(rate("sport", [true, false]), [0, 4]);
   assert.deepEqual(rate("meat", [true, false]), [4, 0]);
   assert.deepEqual(rate("sweets", [true, false]), [4, 0]);

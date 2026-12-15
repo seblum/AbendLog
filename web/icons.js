@@ -11,6 +11,7 @@ const paths = {
   glass: '<path d="M7 3h10l1 6a6 6 0 1 1-12 0l1-6Zm5 13v5m-4 0h8M6.5 8h11"/>',
   cup: '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Zm13 1h1.5a2.75 2.75 0 0 1 0 5.5H17M8 3v2.5m4.5-2.5v2.5"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   left: '<path d="m15 6-6 6 6 6"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   exit: '<path d="M10 4H5v16h5m5-12 4 4-4 4m-6-4h10"/>',

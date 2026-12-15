@@ -55,7 +55,7 @@ const ratings = {
   // Hours away from 7 to 9 hours of sleep.
   sleepMinutes: value => steps(Math.max(420 - value, value - 540, 0), [0, 30, 60, 120]),
   waterBand: value => [4, 2, 0, 0, 0][value],
-  coffeeCups: value => steps(value, [2, 3, 4, 5]),
+  coffeeCups: value => steps(value, [1, 2, 3, 4]),
   sport: value => value ? 0 : 4,
   meat: value => value ? 4 : 0,
   sweets: value => value ? 4 : 0,
