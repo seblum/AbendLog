@@ -137,11 +137,9 @@ function trends() {
       `<button aria-pressed="${habit === id}" data-habit="${id}">${icon(h.icon)}${h.label}</button>`).join("")}</div>
     <div class="chart-heading"><div><div class="stat">${escape(stat.number)}</div><span class="stat-label">${escape(stat.label)}</span></div>
       <div class="range-note">${shortDate(first, {day: "numeric", month: "short", year: "numeric"})} – ${shortDate(day, {day: "numeric", month: "short", year: "numeric"})}<small>${range.length} of ${period} days logged</small></div></div>
-    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${period} days. Use left and right arrow keys to inspect dates. Daily values are also in the table below."></canvas>
+    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${period} days. Use left and right arrow keys to inspect dates. Daily values are also in the Entries tab."></canvas>
     <div class="chart-foot"><small>Gaps are unlogged dates.</small><output id="chart-value" aria-live="polite"></output></div>
-    ${range.length ? `<details class="values"><summary>View daily values</summary><table><thead><tr><th>Date</th><th>${habits[habit].label}</th></tr></thead><tbody>
-      ${[...range].reverse().map(e => `<tr><td><button class="table-link" data-day="${e.date}">${escape(shortDate(e.date, {day: "numeric", month: "short", year: "numeric"}))}</button></td><td>${escape(valueText(habit, e[habit]))}</td></tr>`).join("")}
-    </tbody></table></details>` : '<p class="empty-copy">Save a check-in or choose an earlier period to see your history.</p>'}
+    ${range.length ? "" : '<p class="empty-copy">Save a check-in or choose an earlier period to see your history.</p>'}
   </section>`;
 }
 
