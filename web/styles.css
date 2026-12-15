@@ -161,6 +161,7 @@ canvas { display: block; width: 100%; }
 .entries-table tr > :first-child { text-align: left; }
 .entries-table .month th { padding: 18px 3px 6px; font: 400 20px/1.2 var(--serif); }
 .entries-table td, .entries-table tbody [scope="row"] { padding: 2px 3px; text-align: center; }
+.entries-table tbody tr > [scope="row"] { text-align: left; }
 .entries-table .table-link { font-size: 14px; }
 .rate { display: block; padding: 7px 2px; border-radius: 7px; color: #1c2b22; white-space: nowrap; }
 .rate-0 { background: #b5dfbd; }
@@ -216,6 +217,7 @@ canvas { display: block; width: 100%; }
   .entries-table thead .icon { display: block; margin: 0 auto 2px; }
   .entries-table td, .entries-table tbody [scope="row"] { padding: 2px 1px; }
   .entries-table .table-link { font-size: 12px; }
+  .entries-table thead th:nth-child(2) { width: 18%; }
   .full-chart { height: 192px; }
   .chart-foot { flex-wrap: wrap; gap: 4px; }
 }
