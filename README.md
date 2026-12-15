@@ -28,16 +28,16 @@ The IaC stack provisions a Cognito user pool, a JWT-authorized HTTP API, Lambda,
 
 After reviewing and deploying the stack, create `seblum` as an admin-invited Cognito user with your email. The hosted sign-in page handles the initial password change.
 
-Terraform writes the public `config.json` used by the cloud website. From this checkout, publish the static files to the stack's bucket using an AWS profile with access to that deployment.
+Terraform writes the public `config.json` used by the cloud website. GitHub Actions tests every push. Pushes to main and manual runs then deploy `web/` when these repository variables are set from the stack's Terraform outputs.
 
-```sh
-stack=/path/to/iac-aws-cloud/stacks/abendlog-backend
-bucket=$(terraform -chdir="$stack" output -raw frontend_bucket)
-distribution=$(terraform -chdir="$stack" output -raw distribution_id)
-aws s3 sync web/ "s3://$bucket/" --exclude config.json --cache-control 'public,max-age=300'
-aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*'
-terraform -chdir="$stack" output -raw frontend_url
-```
+| Variable | Terraform output |
+| --- | --- |
+| `AWS_DEPLOY_ROLE` | `deploy_role_arn` |
+| `FRONTEND_BUCKET` | `frontend_bucket` |
+| `DISTRIBUTION_ID` | `distribution_id` |
+| `FRONTEND_URL` | `frontend_url` |
+
+Authentication uses GitHub OIDC, restricted to this repository's main branch. No AWS access keys are stored. `scripts/deploy.sh` uploads assets before HTML, waits for the cache invalidation and verifies the live commit through `/release.json`.
 
 ## Android and Obtainium
 
