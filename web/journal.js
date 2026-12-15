@@ -1,6 +1,7 @@
 export const habits = {
   sleepMinutes: {label: "Sleep", icon: "moon"},
   waterBand: {label: "Water", icon: "drop"},
+  coffeeCups: {label: "Coffee", icon: "cup"},
   sport: {label: "Sport", icon: "activity"},
   meat: {label: "Meat", icon: "utensils"},
   alcohol: {label: "Alcohol", icon: "glass"},
@@ -23,10 +24,12 @@ export const fullDate = key => shortDate(key, {weekday: "long", day: "numeric", 
 export function duration(minutes) {
   return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m";
 }
+export const cups = count => count + (count === 1 ? " cup" : " cups");
 export function valueText(habit, value) {
   if (value === undefined) return "No entry";
   if (habit === "sleepMinutes") return duration(value);
   if (habit === "waterBand") return waterRanges[value];
+  if (habit === "coffeeCups") return cups(value);
   return value ? "Yes" : "No";
 }
 export function summary(entries, habit) {
@@ -37,18 +40,10 @@ export function summary(entries, habit) {
   if (habit === "waterBand") {
     return {number: String(entries.filter(e => e.waterBand >= 2).length), label: "Days above 2 litres"};
   }
+  if (habit === "coffeeCups") {
+    const average = entries.reduce((sum, e) => sum + e.coffeeCups, 0) / entries.length;
+    return {number: String(Math.round(average * 10) / 10), label: "Average cups per day"};
+  }
   const label = {sport: "Days with sport", meat: "Days with meat", alcohol: "Days with alcohol"}[habit];
   return {number: String(entries.filter(e => e[habit]).length), label};
-}
-
-export function sampleEntries(today) {
-  const values = new Map();
-  const sleep = [445, 420, 470, 395, 440, 455, 405, 430, 480, 415, 450];
-  for (let n = 1; n <= 94; n++) {
-    if (n % 11 === 0) continue;
-    const date = offset(today, -n);
-    values.set(date, {date, sleepMinutes: sleep[n % sleep.length], waterBand: [2, 1, 2, 3, 0, 1, 2][n % 7],
-      sport: n % 3 === 1, meat: n % 4 === 1, alcohol: n % 9 === 2, version: 1});
-  }
-  return values;
 }

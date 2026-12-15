@@ -1,7 +1,4 @@
-const storage = {
-  flow: "abendlog.oauth.flow",
-  session: "abendlog.oauth.session",
-};
+const storage = "abendlog.session";
 let config;
 let refreshPending;
 
@@ -15,35 +12,47 @@ export class RequestError extends Error {
 async function jsonRequest(url, options = {}) {
   const response = await fetch(url, {cache: "no-store", ...options});
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new RequestError(response.status, data.error_description || data.error || "The journal could not complete the request.");
-  }
+  if (!response.ok) throw new RequestError(response.status, data.error || "The journal could not complete the request.");
   return data;
 }
 
 const localPost = (url, body) => jsonRequest(url, {
   method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
 });
-const callback = () => location.origin + "/";
-const getSession = () => JSON.parse(sessionStorage.getItem(storage.session) || "null");
-const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
+const getSession = () => JSON.parse(sessionStorage.getItem(storage) || "null");
 
-function tokenRequest(values) {
-  return jsonRequest(config.authDomain + "/oauth2/token", {
+async function cognito(action, input) {
+  const response = await fetch(`https://cognito-idp.${config.region}.amazonaws.com/`, {
     method: "POST",
-    body: new URLSearchParams({client_id: config.clientId, ...values}),
+    headers: {"Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "AWSCognitoIdentityProviderService." + action},
+    body: JSON.stringify({ClientId: config.clientId, ...input}),
   });
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  const code = String(data.__type || "").split("#").pop();
+  const rejected = code === "NotAuthorizedException" || code === "UserNotFoundException";
+  throw new RequestError(rejected ? 401 : response.status,
+    rejected ? "The username or password is incorrect, or this session has expired." : data.message || "Sign-in is temporarily unavailable. Please try again.");
 }
 
-function storeTokens(tokens, previous) {
+function storeTokens(tokens, username, refresh) {
   const session = {
-    access: tokens.access_token,
-    refresh: tokens.refresh_token || previous?.refresh,
-    expires: Date.now() + tokens.expires_in * 1000,
+    access: tokens.AccessToken,
+    refresh: tokens.RefreshToken || refresh,
+    expires: Date.now() + tokens.ExpiresIn * 1000,
+    username,
   };
-  sessionStorage.setItem(storage.session, JSON.stringify(session));
+  sessionStorage.setItem(storage, JSON.stringify(session));
   return session;
+}
+
+// Invited accounts choose their own password the first time they sign in.
+function finishSignIn(result, username) {
+  if (result.AuthenticationResult) return {username: storeTokens(result.AuthenticationResult, username).username};
+  if (result.ChallengeName === "NEW_PASSWORD_REQUIRED") {
+    return {challenge: {session: result.Session, username, id: result.ChallengeParameters?.USER_ID_FOR_SRP || username}};
+  }
+  throw new Error("This account needs a sign-in method that is not available here.");
 }
 
 async function cloudToken() {
@@ -51,11 +60,11 @@ async function cloudToken() {
   if (!current) throw new RequestError(401, "Please sign in again.");
   if (current.expires > Date.now() + 30000) return current.access;
   if (!refreshPending) {
-    refreshPending = tokenRequest({grant_type: "refresh_token", refresh_token: current.refresh})
-      .then(tokens => storeTokens(tokens, current).access)
+    refreshPending = cognito("InitiateAuth", {AuthFlow: "REFRESH_TOKEN_AUTH", AuthParameters: {REFRESH_TOKEN: current.refresh}})
+      .then(result => storeTokens(result.AuthenticationResult, current.username, current.refresh).access)
       .catch(error => {
-        if (error.status === 400 || error.status === 401) {
-          sessionStorage.removeItem(storage.session);
+        if (error.status === 401) {
+          forgetCloudSession();
           throw new RequestError(401, "Your session has ended. Please sign in again.");
         }
         throw error;
@@ -69,49 +78,38 @@ export async function initialize() {
   config = await jsonRequest("/config.json");
   if (config.mode === "local") return {mode: "local", ...await jsonRequest("/auth/session")};
   if (config.mode !== "cloud") throw new Error("The journal configuration could not be loaded.");
-  const params = new URLSearchParams(location.search);
-  if (params.has("code") || params.has("error")) {
-    history.replaceState(null, "", "/");
-    const flow = JSON.parse(sessionStorage.getItem(storage.flow) || "null");
-    sessionStorage.removeItem(storage.flow);
-    if (!flow || params.get("state") !== flow.state || Date.now() - flow.created > 10 * 60000) {
-      return {mode: "cloud", notice: "This sign-in link has expired. Start a new sign-in."};
-    }
-    if (params.has("error")) return {mode: "cloud", notice: "Sign-in was cancelled. You can try again."};
-    const tokens = await tokenRequest({grant_type: "authorization_code", code: params.get("code"), redirect_uri: callback(), code_verifier: flow.verifier});
-    storeTokens(tokens);
-  }
-  return {mode: "cloud", username: getSession() ? "seblum" : null};
+  return {mode: "cloud", username: getSession()?.username || null};
 }
 
-export async function signIn(state, password) {
+export async function signIn(state, username, password) {
   if (state.mode === "local") {
-    return localPost(state.needsSetup ? "/auth/setup" : "/auth/login", {username: "seblum", password});
+    return localPost(state.needsSetup ? "/auth/setup" : "/auth/login", {username, password});
   }
-  const flow = {state: random(), verifier: random(), created: Date.now()};
-  sessionStorage.setItem(storage.flow, JSON.stringify(flow));
-  const challenge = encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(flow.verifier)));
-  const params = new URLSearchParams({
-    client_id: config.clientId, response_type: "code", redirect_uri: callback(),
-    scope: "openid abendlog-api/entries", state: flow.state, code_challenge_method: "S256", code_challenge: challenge,
-  });
-  location.assign(config.authDomain + "/oauth2/authorize?" + params);
+  return finishSignIn(await cognito("InitiateAuth", {
+    AuthFlow: "USER_PASSWORD_AUTH", AuthParameters: {USERNAME: username, PASSWORD: password},
+  }), username);
 }
+
+export async function choosePassword(challenge, password) {
+  return finishSignIn(await cognito("RespondToAuthChallenge", {
+    ChallengeName: "NEW_PASSWORD_REQUIRED", Session: challenge.session,
+    ChallengeResponses: {USERNAME: challenge.id, NEW_PASSWORD: password},
+  }), challenge.username);
+}
+
+export const sendResetCode = username => cognito("ForgotPassword", {Username: username});
+export const resetPassword = (username, code, password) =>
+  cognito("ConfirmForgotPassword", {Username: username, ConfirmationCode: code, Password: password});
 
 export async function signOut(mode) {
   if (mode === "local") return localPost("/auth/logout", {});
   const session = getSession();
-  sessionStorage.removeItem(storage.session);
-  if (session?.refresh) {
-    await fetch(config.authDomain + "/oauth2/revoke", {
-      method: "POST", body: new URLSearchParams({client_id: config.clientId, token: session.refresh}),
-    }).catch(() => {});
-  }
-  location.assign(config.authDomain + "/logout?" + new URLSearchParams({client_id: config.clientId, logout_uri: callback()}));
+  forgetCloudSession();
+  if (session?.refresh) await cognito("RevokeToken", {Token: session.refresh}).catch(() => {});
 }
 
 export function forgetCloudSession() {
-  sessionStorage.removeItem(storage.session);
+  sessionStorage.removeItem(storage);
 }
 
 export async function entriesRequest(path, entry) {

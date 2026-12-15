@@ -1,27 +1,26 @@
 import assert from "node:assert/strict";
-import {webcrypto} from "node:crypto";
 import test from "node:test";
-import {entriesRequest, initialize, signIn, signOut} from "../web/auth.js";
+import {choosePassword, entriesRequest, initialize, resetPassword, sendResetCode, signIn, signOut} from "../web/auth.js";
 
-test("Cognito uses PKCE, rejects mismatched state, refreshes access tokens, and signs out", async t => {
-  const saved = new Map(), requests = [];
-  const location = {origin: "https://journal.example.test", search: "", assign: url => { location.next = new URL(url); }};
-  const config = {mode: "cloud", clientId: "test-client", apiUrl: "https://api.example.test", authDomain: "https://login.example.test"};
+const config = {mode: "cloud", clientId: "test-client", region: "eu-central-1", apiUrl: "https://api.example.test"};
+const tokens = (access, seconds, refresh) => ({AuthenticationResult: {AccessToken: access, ExpiresIn: seconds, RefreshToken: refresh}});
+
+async function setup(t, answers) {
+  const saved = new Map(), calls = [], api = [];
   const globals = {
-    location,
-    history: {replaceState() { location.search = ""; }},
-    sessionStorage: {getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)},
+    sessionStorage: {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)},
     fetch: async (url, options = {}) => {
-      requests.push({url, options});
       if (url === "/config.json") return Response.json(config);
-      if (url.endsWith("/token")) {
-        return options.body.get("grant_type") === "authorization_code"
-          ? Response.json({access_token: "expired-access", refresh_token: "test-refresh", expires_in: 0})
-          : Response.json({access_token: "fresh-access", expires_in: 3600});
+      if (url === "https://cognito-idp.eu-central-1.amazonaws.com/") {
+        const action = options.headers["X-Amz-Target"].split(".").pop();
+        const input = JSON.parse(options.body);
+        calls.push({action, input});
+        const answer = answers[input.AuthFlow || action] ?? {};
+        return answer.__type ? Response.json(answer, {status: 400}) : Response.json(answer);
       }
-      if (url.endsWith("/revoke")) return Response.json({});
-      if (url.startsWith(config.apiUrl)) return Response.json({entries: []});
-      throw new Error("Unexpected request");
+      assert.ok(url.startsWith(config.apiUrl), "Unexpected request to " + url);
+      api.push(options.headers.Authorization);
+      return Response.json({entries: []});
     },
   };
   for (const [key, value] of Object.entries(globals)) {
@@ -29,28 +28,55 @@ test("Cognito uses PKCE, rejects mismatched state, refreshes access tokens, and 
     Object.defineProperty(globalThis, key, {value, configurable: true});
     t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
   }
-  const state = await initialize();
-  await signIn(state);
-  location.search = "?code=wrong&state=wrong";
-  assert.match((await initialize()).notice, /start a new sign-in/i);
-  assert.equal(requests.filter(r => r.url.endsWith("/token")).length, 0);
+  return {saved, calls, api, state: await initialize()};
+}
 
-  await signIn(state);
-  const params = location.next.searchParams;
-  assert.equal(location.next.origin, config.authDomain);
-  assert.equal(params.get("code_challenge_method"), "S256");
-  assert.equal(params.get("redirect_uri"), location.origin + "/");
-  location.search = "?code=valid&state=" + params.get("state");
+test("signs in, refreshes once for parallel requests, and revokes the session on sign-out", async t => {
+  const h = await setup(t, {USER_PASSWORD_AUTH: tokens("short-lived", 0, "test-refresh"), REFRESH_TOKEN_AUTH: tokens("fresh", 3600)});
+  assert.equal(h.state.username, null);
+  assert.deepEqual(await signIn(h.state, "seblum", "InputPassword123"), {username: "seblum"});
+  assert.deepEqual(h.calls[0].input, {ClientId: "test-client", AuthFlow: "USER_PASSWORD_AUTH", AuthParameters: {USERNAME: "seblum", PASSWORD: "InputPassword123"}});
+  assert.ok(![...h.saved.values()].join().includes("InputPassword123"));
   assert.equal((await initialize()).username, "seblum");
-  const exchange = requests.find(r => r.url.endsWith("/token"));
-  const verifier = exchange.options.body.get("code_verifier");
-  const hash = Buffer.from(await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
-  assert.equal(params.get("code_challenge"), hash);
-  await Promise.all([entriesRequest("/entries?from=2026-01-01&to=2026-01-31"), entriesRequest("/entries?from=2026-01-02&to=2026-01-09")]);
-  assert.equal(requests.filter(r => r.options.body?.get?.("grant_type") === "refresh_token").length, 1);
-  assert.ok(requests.filter(r => r.url.startsWith(config.apiUrl)).every(r => r.options.headers.Authorization === "Bearer fresh-access"));
+  await Promise.all([entriesRequest("/entries?a"), entriesRequest("/entries?b")]);
+  await entriesRequest("/entries?c");
+  assert.equal(h.calls.filter(c => c.input.AuthFlow === "REFRESH_TOKEN_AUTH").length, 1);
+  assert.deepEqual(h.api, ["Bearer fresh", "Bearer fresh", "Bearer fresh"]);
   await signOut("cloud");
-  assert.equal(location.next.pathname, "/logout");
-  assert.equal(saved.size, 0);
-  assert.equal(requests.find(r => r.url.endsWith("/revoke")).options.body.get("token"), "test-refresh");
+  assert.equal(h.saved.size, 0);
+  assert.deepEqual(h.calls.at(-1), {action: "RevokeToken", input: {ClientId: "test-client", Token: "test-refresh"}});
+});
+
+test("an invited account chooses its own password before it is signed in", async t => {
+  const h = await setup(t, {
+    USER_PASSWORD_AUTH: {ChallengeName: "NEW_PASSWORD_REQUIRED", Session: "test-session", ChallengeParameters: {USER_ID_FOR_SRP: "account-id"}},
+    RespondToAuthChallenge: tokens("access", 3600, "test-refresh"),
+  });
+  const {challenge} = await signIn(h.state, "seblum", "Temporary123");
+  assert.equal(h.saved.size, 0);
+  assert.deepEqual(await choosePassword(challenge, "OwnPassword1234"), {username: "seblum"});
+  assert.deepEqual(h.calls.at(-1).input, {ClientId: "test-client", ChallengeName: "NEW_PASSWORD_REQUIRED", Session: "test-session",
+    ChallengeResponses: {USERNAME: "account-id", NEW_PASSWORD: "OwnPassword1234"}});
+});
+
+test("resets a forgotten password with the emailed code", async t => {
+  const h = await setup(t, {});
+  await sendResetCode("seblum");
+  await resetPassword("seblum", "123456", "OwnPassword1234");
+  assert.deepEqual(h.calls, [
+    {action: "ForgotPassword", input: {ClientId: "test-client", Username: "seblum"}},
+    {action: "ConfirmForgotPassword", input: {ClientId: "test-client", Username: "seblum", ConfirmationCode: "123456", Password: "OwnPassword1234"}},
+  ]);
+});
+
+test("rejected passwords and ended sessions do not leave a sign-in behind", async t => {
+  const rejected = {__type: "NotAuthorizedException", message: "Incorrect username or password."};
+  const answers = {USER_PASSWORD_AUTH: rejected, REFRESH_TOKEN_AUTH: rejected};
+  const h = await setup(t, answers);
+  await assert.rejects(signIn(h.state, "seblum", "wrong"), {status: 401, message: /incorrect/});
+  assert.equal(h.saved.size, 0);
+  answers.USER_PASSWORD_AUTH = tokens("short-lived", 0, "test-refresh");
+  await signIn(h.state, "seblum", "InputPassword123");
+  await assert.rejects(entriesRequest("/entries"), {status: 401, message: /session has ended/});
+  assert.equal(h.saved.size, 0);
 });

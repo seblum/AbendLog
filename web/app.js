@@ -1,13 +1,14 @@
-import {entriesRequest, forgetCloudSession, initialize, signIn, signOut} from "./auth.js";
+import {choosePassword, entriesRequest, forgetCloudSession, initialize, resetPassword, sendResetCode, signIn, signOut} from "./auth.js";
 import {mountChart, unmountChart} from "./chart.js";
 import {icon} from "./icons.js";
-import {dayKey, duration, fullDate, habits, offset, sampleEntries, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
+import {cups, dayKey, duration, habits, offset, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
 
 const root = document.getElementById("app");
 const brand = '<span class="brand"><img src="/assets/icon.svg" width="36" height="36" alt="">Abend<span>Log</span></span>';
 const escape = text => String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 let auth = {};
-let demo;
+let stage = "login";
+let challenge;
 let view = "checkin";
 let day = dayKey();
 let entries = [];
@@ -20,42 +21,65 @@ let message = "";
 let dirty = false;
 let saving = false;
 
-function header(signedIn) {
-  const nav = signedIn ? `<nav aria-label="Journal">
+function header() {
+  const nav = `<nav aria-label="Journal">
     ${[["checkin", "journal", "Check-in"], ["trends", "chart", "Trends"]].map(([id, symbol, label]) =>
-      `<button class="nav-tab ${view === id ? "active" : ""}" data-view="${id}" ${view === id ? 'aria-current="page"' : ""}>${icon(symbol)}${label}</button>`).join("")}</nav>` : "";
-  const account = demo ? '<button class="quiet" data-action="exit-sample">Exit sample ' + icon("exit") + '</button>' :
-    signedIn ? '<div class="account"><span class="avatar">S</span><span>seblum</span><button class="icon-btn" data-action="logout" aria-label="Sign out" title="Sign out">' + icon("exit") + '</button></div>' :
-    '<div class="private-label">' + icon("lock") + (auth.mode === "local" ? "Local journal" : "Private journal") + '</div>';
-  return `<header class="topbar"><div class="top-inner">${brand}${nav}${account}</div></header>`;
+      `<button class="nav-tab ${view === id ? "active" : ""}" data-view="${id}" ${view === id ? 'aria-current="page"' : ""}>${icon(symbol)}${label}</button>`).join("")}</nav>`;
+  return `<header class="topbar"><div class="top-inner">${brand}${nav}
+    <div class="account"><span class="avatar">${escape(auth.username[0].toUpperCase())}</span><span>${escape(auth.username)}</span><button class="icon-btn" data-action="logout" aria-label="Sign out" title="Sign out">${icon("exit")}</button></div></div></header>`;
 }
 
-function renderLogin(notice = "") {
+const stages = {
+  login: {title: "Sign in", submit: "Sign in", busy: "Signing in…"},
+  setup: {title: "Create your journal", submit: "Create journal", busy: "Saving…", text: "Choose a password of at least 12 characters for your journal on this computer."},
+  password: {title: "Choose a password", submit: "Save password", busy: "Saving…"},
+  forgot: {title: "Reset password", submit: "Send reset code", busy: "Sending…", text: "Enter your username to receive a reset code at your verified email address."},
+  reset: {title: "Reset password", submit: "Save password", busy: "Saving…"},
+};
+
+function renderLogin(next = "login", notice = "", username = "") {
   unmountChart();
-  const local = auth.mode === "local";
-  const setup = local && auth.needsSetup;
-  root.innerHTML = `${header(false)}<main id="main" class="auth-shell">
-    <section class="auth-art">
-      <div class="art-date">${icon("calendar")}${escape(fullDate(dayKey()))}</div>
-      <div class="art-copy"><h1>Your evening<br><em>journal.</em></h1>
-      <p>Sleep, water, sport, meat and alcohol.<br>One check-in each evening.</p>
-      <button class="art-link" data-action="sample">Explore the sample journal ${icon("arrow")}</button></div>
-    </section>
-    <section class="auth-panel"><div class="auth-content">
-      <div class="tile auth-tile">${icon("journal")}</div>
-      <h2>${setup ? "Create your journal" : "Open your journal"}</h2>
-      <p class="muted">${setup ? "Set a password for your personal journal on this computer." : local ? "Sign in to record your evening or revisit a past entry." : "Continue to your private AbendLog sign-in."}</p>
-      <form id="auth-form">
-        ${local ? `<label class="form-label" for="username">Username</label><input id="username" value="seblum" autocomplete="username" readonly>
-          <label class="form-label" for="password">${setup ? "Create a password" : "Password"}</label>
-          <div class="password-wrap"><input id="password" name="password" type="password" autocomplete="${setup ? "new-password" : "current-password"}" minlength="${setup ? 12 : 1}" maxlength="256" required ${setup ? 'aria-describedby="password-hint"' : ""}>
-          <button type="button" class="icon-btn" data-action="show-password" aria-label="Show password" aria-pressed="false">${icon("eye")}</button></div>
-          ${setup ? '<small id="password-hint">Use at least 12 characters.</small>' : ""}` : ""}
-        <p id="auth-error" class="feedback" aria-live="polite">${escape(notice || auth.notice)}</p>
-        <button class="primary" type="submit">${setup ? "Create local journal" : "Sign in"}${icon("arrow")}</button>
-      </form>
-    </div></section>
-  </main>`;
+  stage = next === "login" && auth.needsSetup ? "setup" : next;
+  if (stage !== "password") challenge = undefined;
+  const fresh = stage !== "login" && stage !== "forgot";
+  const name = stage === "setup" ? "seblum" : username;
+  const text = stages[stage].text || (fresh ? "Choose at least 12 characters, with an uppercase letter, lowercase letter and number." : "");
+  root.innerHTML = `<main id="main" class="login-page"><section class="login-card" aria-label="${stages[stage].title}">
+    <h1 class="login-title">${brand}</h1>
+    ${notice ? `<p class="login-notice" role="status">${escape(notice)}</p>` : ""}
+    ${text ? `<p class="login-text">${text}</p>` : ""}
+    <form id="auth-form">
+      ${stage === "password" ? "" : `<label>Username<input name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Username" value="${escape(name)}" ${stage === "setup" ? "readonly" : ""} required></label>`}
+      ${stage === "reset" ? '<label>Verification code<input name="code" autocomplete="one-time-code" inputmode="numeric" required></label>' : ""}
+      ${stage === "forgot" ? "" : `<label>${fresh ? "New password" : "Password"}<input name="password" type="password" autocomplete="${fresh ? "new-password" : "current-password"}" placeholder="Password" ${fresh ? 'minlength="12"' : ""} maxlength="256" required></label>`}
+      <p id="auth-error" class="login-error" role="alert"></p>
+      <button class="primary" type="submit"><span>${stages[stage].submit}</span>${icon("arrow")}</button>
+    </form>
+    ${auth.mode === "local" ? "" : stage === "login" ? '<button class="login-switch" data-action="forgot">Forgot your password?</button>' : '<button class="login-switch" data-action="back">Back to sign in</button>'}
+  </section></main>`;
+}
+
+async function submitLogin(form) {
+  const {username: userField, password: passwordField, code} = form.elements;
+  const username = userField?.value.trim();
+  const password = passwordField?.value;
+  if (stage === "forgot") {
+    await sendResetCode(username);
+    return renderLogin("reset", "If this account can recover its password, a code is on its way to its verified email.", username);
+  }
+  if (stage === "reset") {
+    await resetPassword(username, code.value.trim(), password);
+    return renderLogin("login", "Your password is updated. You can sign in now.", username);
+  }
+  const result = stage === "password" ? await choosePassword(challenge, password) : await signIn(auth, username, password);
+  if (result.challenge) {
+    challenge = result.challenge;
+    return renderLogin("password");
+  }
+  auth = {...auth, username: result.username, needsSetup: false};
+  view = "checkin";
+  day = dayKey();
+  await loadJournal();
 }
 
 function dateControls() {
@@ -73,6 +97,11 @@ function segments(name, options, selected, title) {
   return `<fieldset class="segments"><legend class="sr-only">${title}</legend>${options.map(([value, label, description]) =>
     `<label title="${escape(description || label)}"><input type="radio" name="${name}" value="${value}" ${String(selected) === String(value) ? "checked" : ""} required><span>${escape(label)}</span></label>`).join("")}</fieldset>`;
 }
+function stepper(name, value, unit, title) {
+  return `<div class="stepper"><button type="button" data-step="-1" aria-label="One ${unit} less">−</button>
+    <input name="${name}" type="number" inputmode="numeric" min="0" max="30" step="1" required placeholder="0" aria-label="${title}" value="${value ?? ""}">
+    <button type="button" data-step="1" aria-label="One ${unit} more">+</button><span>${unit}s</span></div>`;
+}
 function field(key, helper, control) {
   return `<div class="entry-row"><div class="field-intro"><span class="tile">${icon(habits[key].icon)}</span><div><h3>${habits[key].label}</h3><small>${helper}</small></div></div>${control}</div>`;
 }
@@ -87,6 +116,7 @@ function entryForm() {
       <label><input aria-label="Hours of sleep" name="hours" type="number" inputmode="numeric" min="0" max="24" step="1" required placeholder="0" value="${sleep === undefined ? "" : Math.floor(sleep / 60)}"><span>h</span></label>
       <label><input aria-label="Minutes of sleep" name="minutes" type="number" inputmode="numeric" min="0" max="59" step="1" placeholder="00" value="${sleep === undefined ? "" : String(sleep % 60).padStart(2, "0")}"><span>min</span></label></div>`)}
     ${field("waterBand", "Highest threshold you passed", segments("waterBand", waterLabels.map((s, i) => [i, s, waterRanges[i]]), entry?.waterBand, "Water intake"))}
+    ${field("coffeeCups", "Cups you drank today", stepper("coffeeCups", entry?.coffeeCups, "cup", "Cups of coffee"))}
     ${field("sport", "Did you exercise?", segments("sport", boolOptions, entry?.sport, "Did you exercise?"))}
     ${field("meat", "Did you eat meat?", segments("meat", boolOptions, entry?.meat, "Did you eat meat?"))}
     ${field("alcohol", "Did you drink alcohol?", segments("alcohol", boolOptions, entry?.alcohol, "Did you drink alcohol?"))}
@@ -104,12 +134,12 @@ function overview() {
     <button class="text-btn" data-view="trends">View all trends ${icon("arrow")}</button></section>
     <section class="card history-card"><h2>Recent entries</h2>
     ${entries.length ? `<ul class="recent">${entries.slice(-4).reverse().map(e => `<li><button data-day="${e.date}"><span class="date-stamp"><b>${e.date.slice(-2)}</b>${shortDate(e.date, {month: "short"})}</span>
-      <span><strong>${shortDate(e.date, {weekday: "long"})}</strong><small>${duration(e.sleepMinutes)} sleep · ${escape(waterLabels[e.waterBand])} water</small></span>${icon("right")}</button></li>`).join("")}</ul>` :
+      <span><strong>${shortDate(e.date, {weekday: "long"})}</strong><small>${duration(e.sleepMinutes)} sleep · ${escape(waterLabels[e.waterBand])} water${e.coffeeCups === undefined ? "" : " · " + cups(e.coffeeCups)}</small></span>${icon("right")}</button></li>`).join("")}</ul>` :
     '<p class="muted empty-copy">Your saved check-ins for this period will appear here.</p>'}</section></aside>`;
 }
 
 function trends() {
-  const range = entries.filter(e => e.date >= offset(day, 1 - period));
+  const range = entries.filter(e => e.date >= offset(day, 1 - period) && e[habit] !== undefined);
   const stat = summary(range, habit);
   const first = offset(day, 1 - period);
   return `<section class="card trends-card"><div class="card-head"><h2>Habit history</h2><label class="period-label"><span class="sr-only">Chart range</span><select id="period">
@@ -130,8 +160,7 @@ function renderJournal() {
   unmountChart();
   const trend = view === "trends";
   const title = trend ? "Your habit trends" : "Evening check-in";
-  root.innerHTML = `${header(true)}<main id="main" class="journal-shell">
-    ${demo ? '<div class="sample-note"><strong>Sample journal</strong><span>Try an entry or explore the graphs. Changes reset on reload.</span></div>' : ""}
+  root.innerHTML = `${header()}<main id="main" class="journal-shell">
     <section class="hero"><div class="hero-inner"><h1>${title}</h1>
       <p>${trend ? "Period ending " + shortDate(day, {weekday: "long", day: "numeric", month: "long"}) : shortDate(day, {weekday: "long", day: "numeric", month: "long"})}</p></div>
       ${dateControls()}</section>
@@ -145,14 +174,13 @@ function renderJournal() {
 async function loadJournal() {
   const ticket = ++pending;
   const from = offset(day, -364);
-  isLoading = !demo;
+  isLoading = true;
   loadError = "";
   message = "";
   dirty = false;
-  if (isLoading) renderJournal();
+  renderJournal();
   try {
-    const data = demo ? [...demo.values()].filter(e => e.date >= from && e.date <= day).sort((a, b) => a.date.localeCompare(b.date)) :
-      (await entriesRequest("/entries?" + new URLSearchParams({from, to: day}))).entries;
+    const data = (await entriesRequest("/entries?" + new URLSearchParams({from, to: day}))).entries;
     if (ticket !== pending) return;
     entries = data;
   } catch (error) {
@@ -171,7 +199,7 @@ function expiredSession() {
   entries = [];
   forgetCloudSession();
   auth = {...auth, username: null, needsSetup: false};
-  renderLogin("Your session has ended. Sign in to open your journal.");
+  renderLogin("login", "Your session has ended. Sign in to open your journal.");
 }
 
 function canLeave() {
@@ -194,14 +222,6 @@ async function selectDay(next, nextView = view) {
   await loadJournal();
 }
 
-function sampleStart() {
-  demo = sampleEntries(dayKey());
-  view = "checkin";
-  day = dayKey();
-  history.replaceState(null, "", "/?sample=1");
-  return loadJournal();
-}
-
 function setFeedback(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
@@ -210,8 +230,12 @@ function setFeedback(id, text) {
 root.addEventListener("click", async event => {
   const button = event.target.closest("button");
   if (!button || saving) return;
-  const {action, delta, day: target, habit: metric, view: page} = button.dataset;
-  if (page && page !== view && canLeave()) {
+  const {action, delta, day: target, habit: metric, step, view: page} = button.dataset;
+  if (step) {
+    const input = button.parentElement.querySelector("input");
+    input.value = Math.min(30, Math.max(0, Number(input.value) + Number(step)));
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+  } else if (page && page !== view && canLeave()) {
     dirty = false;
     message = "";
     view = page;
@@ -227,41 +251,23 @@ root.addEventListener("click", async event => {
     await selectDay(target, "checkin");
   } else if (action === "today") {
     await selectDay(dayKey());
-  } else if (action === "sample") {
-    await sampleStart();
-  } else if (action === "exit-sample" && canLeave()) {
-    demo = undefined;
-    dirty = false;
-    view = "checkin";
-    period = 30;
-    habit = "sleepMinutes";
-    day = dayKey();
-    entries = [];
-    message = "";
-    history.replaceState(null, "", "/");
-    await boot();
   } else if (action === "logout" && canLeave()) {
     try {
       await signOut(auth.mode);
-      if (auth.mode === "local") {
-        ++pending;
-        dirty = false;
-        entries = [];
-        view = "checkin";
-        auth = {...auth, username: null, needsSetup: false};
-        renderLogin();
-      }
+      ++pending;
+      dirty = false;
+      entries = [];
+      view = "checkin";
+      auth = {...auth, username: null, needsSetup: false};
+      renderLogin();
     } catch (error) { window.alert(error.message); }
   } else if (action === "reload" && canLeave()) {
     await loadJournal();
   } else if (action === "restart") {
     await boot();
-  } else if (action === "show-password") {
-    const input = document.getElementById("password");
-    const show = input.type === "password";
-    input.type = show ? "text" : "password";
-    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
-    button.setAttribute("aria-pressed", String(show));
+  } else if (action === "forgot" || action === "back") {
+    const username = root.querySelector('[name="username"]')?.value.trim();
+    renderLogin(action === "forgot" ? "forgot" : "login", "", username);
   }
 });
 
@@ -290,19 +296,18 @@ root.addEventListener("submit", async event => {
   const form = event.target;
   if (form.id === "auth-form") {
     const submit = form.querySelector('[type="submit"]');
+    const label = submit.querySelector("span");
     submit.disabled = true;
+    label.textContent = stages[stage].busy;
     setFeedback("auth-error", "");
     try {
-      const user = await signIn(auth, form.elements.password?.value);
-      if (user) {
-        auth = {...auth, ...user, needsSetup: false};
-        view = "checkin";
-        day = dayKey();
-        await loadJournal();
-      }
+      await submitLogin(form);
     } catch (error) {
       setFeedback("auth-error", error.message);
-    } finally { submit.disabled = false; }
+    } finally {
+      submit.disabled = false;
+      label.textContent = stages[stage].submit;
+    }
     return;
   }
   if (form.id !== "entry") return;
@@ -313,17 +318,16 @@ root.addEventListener("submit", async event => {
     form.reportValidity();
     return;
   }
-  const entry = {sleepMinutes, waterBand: Number(fields.get("waterBand")), version: Number(form.dataset.version)};
+  const entry = {sleepMinutes, waterBand: Number(fields.get("waterBand")), coffeeCups: Number(fields.get("coffeeCups")), version: Number(form.dataset.version)};
   for (const id of ["sport", "meat", "alcohol"]) entry[id] = fields.get(id) === "true";
   saving = true;
   form.inert = true;
   setFeedback("save-message", "Saving…");
   try {
-    const saved = demo ? {...entry, date: day, version: entry.version + 1} : await entriesRequest("/entries/" + day, entry);
-    demo?.set(day, saved);
+    const saved = await entriesRequest("/entries/" + day, entry);
     entries = entries.filter(e => e.date !== day).concat(saved).sort((a, b) => a.date.localeCompare(b.date));
     dirty = false;
-    message = (demo ? "Sample entry saved for " : "Entry saved for ") + shortDate(day) + ".";
+    message = "Entry saved for " + shortDate(day) + ".";
     renderJournal();
   } catch (error) {
     if (error.status === 401) return expiredSession();
@@ -349,7 +353,6 @@ window.addEventListener("beforeunload", event => {
 async function boot() {
   try {
     auth = await initialize();
-    if (new URLSearchParams(location.search).has("sample")) return await sampleStart();
     if (auth.username) return await loadJournal();
     renderLogin();
   } catch (error) {

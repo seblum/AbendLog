@@ -31,7 +31,7 @@ def date_range(params):
 def check_entry(day, body):
     calendar_day(day)
     if not isinstance(body, dict):
-        raise Problem(400, "Enter all five habits.")
+        raise Problem(400, "Enter all six habits.")
     entry = {"date": day}
     for field in ("meat", "alcohol", "sport"):
         if type(body.get(field)) is not bool:
@@ -40,6 +40,7 @@ def check_entry(day, body):
     for field, maximum, message in (
         ("sleepMinutes", 1440, "Enter between 0 and 24 hours of sleep."),
         ("waterBand", 4, "Choose a water range."),
+        ("coffeeCups", 30, "Enter between 0 and 30 cups of coffee."),
         ("version", 2**31 - 1, "Reload the entry before saving."),
     ):
         value = body.get(field)

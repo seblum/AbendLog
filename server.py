@@ -35,9 +35,16 @@ CREATE TABLE IF NOT EXISTS entries (
     username TEXT NOT NULL, date TEXT NOT NULL,
     sleepMinutes INTEGER NOT NULL, waterBand INTEGER NOT NULL,
     meat INTEGER NOT NULL, alcohol INTEGER NOT NULL, sport INTEGER NOT NULL,
-    version INTEGER NOT NULL, PRIMARY KEY (username, date)
+    coffeeCups INTEGER, version INTEGER NOT NULL, PRIMARY KEY (username, date)
 );
 """
+
+
+def prepare(db):
+    db.executescript(SCHEMA)
+    # Journals from before coffee tracking keep their entries without a value.
+    if "coffeeCups" not in {row[1] for row in db.execute("PRAGMA table_info(entries)")}:
+        db.execute("ALTER TABLE entries ADD COLUMN coffeeCups INTEGER")
 
 
 def password_digest(password, salt):
@@ -89,10 +96,14 @@ def authenticate(db, path, body):
 def list_entries(db, user, params):
     start, end = date_range(params)
     rows = db.execute("""
-        SELECT date,sleepMinutes,waterBand,meat,alcohol,sport,version FROM entries
+        SELECT date,sleepMinutes,waterBand,coffeeCups,meat,alcohol,sport,version FROM entries
         WHERE username=? AND date BETWEEN ? AND ? ORDER BY date
     """, (user, start, end))
-    return {"entries": [{**dict(row), **{k: bool(row[k]) for k in ("meat", "alcohol", "sport")}} for row in rows]}
+    entries = []
+    for row in rows:
+        entry = {key: row[key] for key in row.keys() if row[key] is not None}
+        entries.append({**entry, **{key: bool(row[key]) for key in ("meat", "alcohol", "sport")}})
+    return {"entries": entries}
 
 
 def save_entry(db, user, day, body):
@@ -100,12 +111,13 @@ def save_entry(db, user, day, body):
     params = {**entry, "username": user}
     if entry["version"] == 0:
         result = db.execute("""
-            INSERT INTO entries VALUES (:username,:date,:sleepMinutes,:waterBand,:meat,:alcohol,:sport,1)
+            INSERT INTO entries (username,date,sleepMinutes,waterBand,coffeeCups,meat,alcohol,sport,version)
+            VALUES (:username,:date,:sleepMinutes,:waterBand,:coffeeCups,:meat,:alcohol,:sport,1)
             ON CONFLICT(username,date) DO NOTHING
         """, params)
     else:
         result = db.execute("""
-            UPDATE entries SET sleepMinutes=:sleepMinutes, waterBand=:waterBand,
+            UPDATE entries SET sleepMinutes=:sleepMinutes, waterBand=:waterBand, coffeeCups=:coffeeCups,
                 meat=:meat, alcohol=:alcohol, sport=:sport, version=version+1
             WHERE username=:username AND date=:date AND version=:version
         """, params)
@@ -207,7 +219,7 @@ def main():
     os.umask(0o077)
     args.database.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.database)) as db, db:
-        db.executescript(SCHEMA)
+        prepare(db)
         if args.reset_password:
             if not db.execute("SELECT 1 FROM account").fetchone():
                 parser.exit(1, "Open the website to create your journal first.\n")
