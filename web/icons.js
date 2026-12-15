@@ -1,6 +1,7 @@
 const paths = {
   journal: '<rect x="4" y="3" width="15" height="18" rx="2"/><path d="M8 3v18m4-13h4m-4 4h4"/>',
   chart: '<path d="M3 4v16h18M7 15l4-5 4 2 5-7"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   moon: '<path d="M20.5 14.5A8.8 8.8 0 0 1 9.5 3.4a8.8 8.8 0 1 0 11 11.1Z"/>',
   drop: '<path d="M12 2c-2 4-7 8.3-7 13a7 7 0 1 0 14 0c0-4.7-5-9-7-13Z"/><path d="M8.5 15.5a3.5 3.5 0 0 0 3 3"/>',

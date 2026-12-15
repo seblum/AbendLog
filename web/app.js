@@ -1,7 +1,7 @@
 import {choosePassword, entriesRequest, forgetCloudSession, initialize, resetPassword, sendResetCode, signIn, signOut} from "./auth.js";
 import {mountChart, unmountChart} from "./chart.js";
 import {icon} from "./icons.js";
-import {cups, dayKey, duration, habits, offset, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
+import {cups, dayKey, duration, fullDate, habits, offset, rating, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
 
 const root = document.getElementById("app");
 const brand = '<span class="brand"><img src="/assets/icon.svg" width="36" height="36" alt="">Abend<span>Log</span></span>';
@@ -12,6 +12,7 @@ let challenge;
 let view = "checkin";
 let day = dayKey();
 let entries = [];
+let allEntries;
 let habit = "sleepMinutes";
 let period = 30;
 let pending = 0;
@@ -23,7 +24,7 @@ let saving = false;
 
 function header() {
   const nav = `<nav aria-label="Journal">
-    ${[["checkin", "journal", "Check-in"], ["trends", "chart", "Trends"]].map(([id, symbol, label]) =>
+    ${[["checkin", "journal", "Check-in"], ["trends", "chart", "Trends"], ["entries", "table", "Entries"]].map(([id, symbol, label]) =>
       `<button class="nav-tab ${view === id ? "active" : ""}" data-view="${id}" ${view === id ? 'aria-current="page"' : ""}>${icon(symbol)}${label}</button>`).join("")}</nav>`;
   return `<header class="topbar"><div class="top-inner">${brand}${nav}
     <div class="account"><span class="avatar">${escape(auth.username[0].toUpperCase())}</span><span>${escape(auth.username)}</span><button class="icon-btn" data-action="logout" aria-label="Sign out" title="Sign out">${icon("exit")}</button></div></div></header>`;
@@ -156,19 +157,66 @@ function trends() {
   </section>`;
 }
 
+function entriesTable() {
+  if (!allEntries.length) return '<section class="card table-card"><p class="empty-copy">Your saved check-ins will appear here.</p></section>';
+  const columns = Object.entries(habits);
+  let month = "";
+  const rows = [...allEntries].reverse().map(e => {
+    const heading = e.date.slice(0, 7) === month ? "" :
+      `<tr class="month"><th colspan="${columns.length + 1}" scope="colgroup">${shortDate(e.date, {month: "long", year: "numeric"})}</th></tr>`;
+    month = e.date.slice(0, 7);
+    return `${heading}<tr><th scope="row"><button class="table-link" data-day="${e.date}" aria-label="Edit ${fullDate(e.date)}">${shortDate(e.date, {weekday: "short", day: "numeric"})}</button></th>
+      ${columns.map(([id]) => {
+        const text = e[id] === undefined ? "–" : id === "waterBand" ? waterLabels[e[id]] : id === "coffeeCups" ? String(e[id]) : valueText(id, e[id]);
+        return `<td><span class="rate rate-${rating(id, e[id]) ?? "none"}">${escape(text)}</span></td>`;
+      }).join("")}</tr>`;
+  }).join("");
+  return `<section class="card table-card"><div class="card-head"><h2>Daily values</h2>
+      <div class="rate-key"><span>Good</span>${[0, 1, 2, 3, 4].map(n => `<i class="rate-${n}"></i>`).join("")}<span>Bad</span></div></div>
+    <table class="entries-table"><thead><tr><th scope="col">Day</th>${columns.map(([, h]) => `<th scope="col">${icon(h.icon)}<span>${h.label}</span></th>`).join("")}</tr></thead>
+    <tbody>${rows}</tbody></table></section>`;
+}
+
 function renderJournal() {
   unmountChart();
   const trend = view === "trends";
-  const title = trend ? "Your habit trends" : "Evening check-in";
+  const table = view === "entries";
+  const title = table ? "All entries" : trend ? "Your habit trends" : "Evening check-in";
+  const subtitle = !table ? (trend ? "Period ending " : "") + shortDate(day, {weekday: "long", day: "numeric", month: "long"}) :
+    allEntries?.length ? `${allEntries.length} ${allEntries.length === 1 ? "day" : "days"} logged since ${shortDate(allEntries[0].date, {day: "numeric", month: "long", year: "numeric"})}` : "Every saved check-in";
   root.innerHTML = `${header()}<main id="main" class="journal-shell">
     <section class="hero"><div class="hero-inner"><h1>${title}</h1>
-      <p>${trend ? "Period ending " + shortDate(day, {weekday: "long", day: "numeric", month: "long"}) : shortDate(day, {weekday: "long", day: "numeric", month: "long"})}</p></div>
-      ${dateControls()}</section>
-    ${isLoading ? '<div class="card status-card" role="status">Opening your entries…</div>' :
+      <p>${subtitle}</p></div>
+      ${table ? "" : dateControls()}</section>
+    ${isLoading || (table && !allEntries && !loadError) ? '<div class="card status-card" role="status">Opening your entries…</div>' :
       loadError ? `<div class="card status-card" role="alert">${escape(loadError)} <button class="text-btn" data-action="reload">Try again</button></div>` :
-      trend ? trends() : `<div class="journal-grid">${entryForm()}${overview()}</div>`}
+      table ? entriesTable() : trend ? trends() : `<div class="journal-grid">${entryForm()}${overview()}</div>`}
   </main>`;
   mountChart(document.getElementById("chart"), entries, day, trend ? period : 7, trend ? habit : "sleepMinutes", !trend);
+}
+
+// The API returns up to 366 days at a time. Go back until a year has no entries.
+async function loadAllEntries() {
+  const ticket = ++pending;
+  allEntries = undefined;
+  isLoading = false;
+  loadError = "";
+  renderJournal();
+  try {
+    let found = [];
+    for (let to = dayKey(); ; to = offset(to, -366)) {
+      const page = (await entriesRequest("/entries?" + new URLSearchParams({from: offset(to, -365), to}))).entries;
+      if (ticket !== pending) return;
+      if (!page.length) break;
+      found = page.concat(found);
+    }
+    allEntries = found;
+  } catch (error) {
+    if (ticket !== pending) return;
+    if (error.status === 401) return expiredSession();
+    loadError = error.message || "Your entries could not be loaded.";
+  }
+  if (view === "entries") renderJournal();
 }
 
 async function loadJournal() {
@@ -197,6 +245,7 @@ function expiredSession() {
   ++pending;
   dirty = false;
   entries = [];
+  allEntries = undefined;
   forgetCloudSession();
   auth = {...auth, username: null, needsSetup: false};
   renderLogin("login", "Your session has ended. Sign in to open your journal.");
@@ -238,8 +287,11 @@ root.addEventListener("click", async event => {
   } else if (page && page !== view && canLeave()) {
     dirty = false;
     message = "";
+    const reload = view === "entries" || loadError;
     view = page;
-    renderJournal();
+    if (page === "entries") await loadAllEntries();
+    else if (reload) await loadJournal();
+    else renderJournal();
   } else if (metric) {
     habit = metric;
     renderJournal();
@@ -257,12 +309,13 @@ root.addEventListener("click", async event => {
       ++pending;
       dirty = false;
       entries = [];
+      allEntries = undefined;
       view = "checkin";
       auth = {...auth, username: null, needsSetup: false};
       renderLogin();
     } catch (error) { window.alert(error.message); }
   } else if (action === "reload" && canLeave()) {
-    await loadJournal();
+    await (view === "entries" ? loadAllEntries() : loadJournal());
   } else if (action === "restart") {
     await boot();
   } else if (action === "forgot" || action === "back") {
