@@ -31,9 +31,9 @@ def date_range(params):
 def check_entry(day, body):
     calendar_day(day)
     if not isinstance(body, dict):
-        raise Problem(400, "Enter all six habits.")
+        raise Problem(400, "Enter all seven habits.")
     entry = {"date": day}
-    for field in ("meat", "alcohol", "sport"):
+    for field in ("meat", "sweets", "alcohol", "sport"):
         if type(body.get(field)) is not bool:
             raise Problem(400, f"Choose yes or no for {field}.")
         entry[field] = body[field]
