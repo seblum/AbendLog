@@ -83,7 +83,16 @@ small, .stat-label { font-size: 13px; }
 .card-head, .form-footer, .field-intro, .entry-row, .chart-heading, .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .card-head { margin-bottom: 9px; }
 .entry-state { display: inline-flex; align-items: center; gap: 3px; color: #5a6780; font-size: 12px; font-weight: 560; }
-.entry-state.saved { color: #2d598b; }
+.entry-state.saved { padding: 4px 11px 4px 8px; border-radius: 20px; background: #2c7a41; color: #fff; }
+.entry-card.saved { border-color: #8cc99a; background: #e6f5e9; }
+.entry-card summary { margin-bottom: 0; cursor: pointer; list-style: none; border-radius: 8px; }
+.entry-card summary::-webkit-details-marker { display: none; }
+.entry-card summary h2 { margin-right: auto; }
+.entry-card:is(details):not([open]) { padding-bottom: 24px; }
+.entry-card[open] summary { margin-bottom: 9px; }
+.entry-card.saved .entry-row { border-color: #cbe5d1; }
+.fold { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 13px; font-weight: 560; }
+.entry-card[open] .fold .icon { transform: rotate(180deg); }
 .entry-state .icon { width: 14px; }
 .entry-row { min-height: 77px; border-bottom: 1px solid #e6ebf2; padding: 14px 0; gap: 10px; }
 .field-intro { justify-content: flex-start; gap: 12px; }
@@ -115,6 +124,7 @@ canvas { display: block; width: 100%; }
 .text-btn, .table-link { color: var(--blue); font-size: 13px; font-weight: 580; padding: 4px 0; }
 .text-btn:hover, .table-link:hover { text-decoration: underline; }
 .text-btn .icon { width: 16px; }
+.range-note small { display: block; }
 .empty-copy { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .status-card, .trends-card { margin-top: 21px; padding: 27px; }
 .trends-card .card-head { margin-bottom: 19px; }
