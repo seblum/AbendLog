@@ -1,7 +1,7 @@
 import {choosePassword, entriesRequest, forgetCloudSession, initialize, resetPassword, sendResetCode, signIn, signOut} from "./auth.js";
 import {mountChart, unmountChart} from "./chart.js";
 import {icon} from "./icons.js";
-import {cups, dayKey, duration, fullDate, habits, offset, rating, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
+import {dayKey, fullDate, habits, offset, rating, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
 
 const root = document.getElementById("app");
 const brand = '<span class="brand"><img src="/assets/icon.svg" width="36" height="36" alt="">Abend<span>Log</span></span>';
@@ -127,19 +127,6 @@ function entryForm() {
     </form></section>`;
 }
 
-function overview() {
-  const week = entries.filter(e => e.date >= offset(day, -6));
-  const stat = summary(week, "sleepMinutes");
-  return `<aside class="side-stack"><section class="card overview-card"><div class="side-title"><h2>Sleep this week</h2><span class="tile mini">${icon("moon")}</span></div>
-    <div class="stat">${stat.number}</div><span class="stat-label">${week.length ? "Average per logged night" : "Save an entry to start your graph"}</span>
-    <canvas id="chart" class="mini-chart" aria-hidden="true"></canvas>
-    <button class="text-btn" data-view="trends">View all trends ${icon("arrow")}</button></section>
-    <section class="card history-card"><h2>Recent entries</h2>
-    ${entries.length ? `<ul class="recent">${entries.slice(-4).reverse().map(e => `<li><button data-day="${e.date}"><span class="date-stamp"><b>${e.date.slice(-2)}</b>${shortDate(e.date, {month: "short"})}</span>
-      <span><strong>${shortDate(e.date, {weekday: "long"})}</strong><small>${duration(e.sleepMinutes)} sleep · ${escape(waterLabels[e.waterBand])} water${e.coffeeCups === undefined ? "" : " · " + cups(e.coffeeCups)}</small></span>${icon("right")}</button></li>`).join("")}</ul>` :
-    '<p class="muted empty-copy">Your saved check-ins for this period will appear here.</p>'}</section></aside>`;
-}
-
 function trends() {
   const range = entries.filter(e => e.date >= offset(day, 1 - period) && e[habit] !== undefined);
   const stat = summary(range, habit);
@@ -191,9 +178,9 @@ function renderJournal() {
       ${table ? "" : dateControls()}</section>
     ${isLoading || (table && !allEntries && !loadError) ? '<div class="card status-card" role="status">Opening your entries…</div>' :
       loadError ? `<div class="card status-card" role="alert">${escape(loadError)} <button class="text-btn" data-action="reload">Try again</button></div>` :
-      table ? entriesTable() : trend ? trends() : `<div class="journal-grid">${entryForm()}${overview()}</div>`}
+      table ? entriesTable() : trend ? trends() : entryForm()}
   </main>`;
-  mountChart(document.getElementById("chart"), entries, day, trend ? period : 7, trend ? habit : "sleepMinutes", !trend);
+  mountChart(document.getElementById("chart"), entries, day, period, habit);
 }
 
 // The API returns up to 366 days at a time. Go back until a year has no entries.

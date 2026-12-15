@@ -22,10 +22,10 @@ export function offset(day, count) {
 }
 export const shortDate = (key, options = {day: "numeric", month: "short"}) => asDate(key).toLocaleDateString("en-GB", options);
 export const fullDate = key => shortDate(key, {weekday: "long", day: "numeric", month: "long", year: "numeric"});
-export function duration(minutes) {
+function duration(minutes) {
   return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m";
 }
-export const cups = count => count + (count === 1 ? " cup" : " cups");
+const cups = count => count + (count === 1 ? " cup" : " cups");
 export function valueText(habit, value) {
   if (value === undefined) return "No entry";
   if (habit === "sleepMinutes") return duration(value);

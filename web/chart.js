@@ -5,7 +5,7 @@ export function unmountChart() {
   observer?.disconnect();
 }
 
-export function mountChart(canvas, entries, end, days, habit, compact = false) {
+export function mountChart(canvas, entries, end, days, habit) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const byDay = new Map(entries.map(entry => [entry.date, entry]));
@@ -67,7 +67,7 @@ export function mountChart(canvas, entries, end, days, habit, compact = false) {
         const path = new Path2D();
         segment.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py));
         ctx.strokeStyle = "#365fc2";
-        ctx.lineWidth = compact ? 2 : 2.5;
+        ctx.lineWidth = 2.5;
         ctx.lineJoin = "round";
         ctx.stroke(path);
         path.lineTo(segment.at(-1)[0], bottom);
@@ -122,17 +122,15 @@ export function mountChart(canvas, entries, end, days, habit, compact = false) {
     document.getElementById("chart-value").textContent = shortDate(point.date, {day: "numeric", month: "short", year: "numeric"}) + " · " + valueText(habit, point.value);
     draw();
   }
-  if (!compact) {
-    canvas.addEventListener("pointermove", e => {
-      if (plot) select(Math.round((e.clientX - canvas.getBoundingClientRect().left - plot.left) / plot.step));
-    });
-    canvas.addEventListener("focus", () => select(selected < 0 ? days - 1 : selected));
-    canvas.addEventListener("keydown", e => {
-      if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-      e.preventDefault();
-      select(selected + (e.key === "ArrowRight" ? 1 : -1));
-    });
-  }
+  canvas.addEventListener("pointermove", e => {
+    if (plot) select(Math.round((e.clientX - canvas.getBoundingClientRect().left - plot.left) / plot.step));
+  });
+  canvas.addEventListener("focus", () => select(selected < 0 ? days - 1 : selected));
+  canvas.addEventListener("keydown", e => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    select(selected + (e.key === "ArrowRight" ? 1 : -1));
+  });
   draw();
   observer = new ResizeObserver(draw);
   observer.observe(canvas);
