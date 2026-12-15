@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a signed Android launcher with JDK 17 and Android SDK Build Tools 35."""
+"""Build a signed Android app with JDK 17 and Android SDK Build Tools 35."""
 
 import argparse
 import os

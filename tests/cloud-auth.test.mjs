@@ -5,10 +5,14 @@ import {choosePassword, entriesRequest, initialize, resetPassword, sendResetCode
 const config = {mode: "cloud", clientId: "test-client", region: "eu-central-1", apiUrl: "https://api.example.test"};
 const tokens = (access, seconds, refresh) => ({AuthenticationResult: {AccessToken: access, ExpiresIn: seconds, RefreshToken: refresh}});
 
-async function setup(t, answers) {
+async function setup(t, answers, app = false) {
   const saved = new Map(), calls = [], api = [];
+  const unused = {getItem: () => null, setItem: () => assert.fail("Wrong storage"), removeItem: () => {}};
+  const storage = {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)};
   const globals = {
-    sessionStorage: {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)},
+    navigator: {userAgent: app ? "Mozilla/5.0 AbendLogApp" : "Mozilla/5.0"},
+    sessionStorage: app ? unused : storage,
+    localStorage: app ? storage : unused,
     fetch: async (url, options = {}) => {
       if (url === "/config.json") return Response.json(config);
       if (url === "https://cognito-idp.eu-central-1.amazonaws.com/") {
@@ -79,4 +83,12 @@ test("rejected passwords and ended sessions do not leave a sign-in behind", asyn
   await signIn(h.state, "seblum", "InputPassword123");
   await assert.rejects(entriesRequest("/entries"), {status: 401, message: /session has ended/});
   assert.equal(h.saved.size, 0);
+});
+
+test("the Android app keeps the session between launches", async t => {
+  const h = await setup(t, {USER_PASSWORD_AUTH: tokens("access", 3600, "test-refresh")}, true);
+  await signIn(h.state, "seblum", "InputPassword123");
+  assert.equal((await initialize()).username, "seblum");
+  await signOut("cloud");
+  assert.equal((await initialize()).username, null);
 });

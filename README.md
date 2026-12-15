@@ -18,7 +18,7 @@ Sleep is stored in minutes. Water is stored as a range. Pick the highest thresho
 
 ## Service and infrastructure
 
-This repository owns the website in `web/`, the local preview server and the Android launcher. The API source, its Lambda bundle and the AWS infrastructure live in `iac-aws-cloud/stacks/abendlog-backend`.
+This repository owns the website in `web/`, the local preview server and the Android app. The API source, its Lambda bundle and the AWS infrastructure live in `iac-aws-cloud/stacks/abendlog-backend`.
 
 The local server validates entries with `model.py`, a copy of the API's contract. Apply validation changes to both copies.
 
@@ -41,7 +41,7 @@ Authentication uses GitHub OIDC, restricted to this repository's main branch. No
 
 ## Android and Obtainium
 
-The home-screen app opens AbendLog in your default browser, using that browser's login session. The package ID for releases is `me.seblum.abendlog`. The debug build has a separate package ID.
+The app shows the AbendLog website in its own window and stays signed in for up to 30 days. Links to other sites open in your browser. The package ID for releases is `me.seblum.abendlog`. The debug build has a separate package ID.
 
 For a local debug build, use JDK 17 and set `ANDROID_HOME` to an Android SDK containing `platforms;android-35` and `build-tools;35.0.0`.
 
@@ -51,7 +51,7 @@ adb reverse tcp:8741 tcp:8741
 adb install -r android/build/AbendLog-debug.apk
 ```
 
-The debug launcher opens the local preview through the USB connection. Set `--site-url` to test an HTTPS deployment.
+The debug app opens the local preview through the USB connection. Set `--site-url` to test an HTTPS deployment.
 
 To publish APK updates, set the GitHub repository variable `ABENDLOG_SITE_URL` to the live HTTPS website. Keep one release signing key for future updates and configure these Actions secrets.
 
@@ -60,19 +60,15 @@ Create the key once and store its values. Keep the keystore file and its passwor
 ```sh
 keytool -genkeypair -keystore abendlog-release.jks -alias abendlog -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=AbendLog"
 base64 < abendlog-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R seblum/AbendLog
-gh secret set ANDROID_KEY_ALIAS -R seblum/AbendLog --body abendlog
 gh secret set ANDROID_STORE_PASSWORD -R seblum/AbendLog
-gh secret set ANDROID_KEY_PASSWORD -R seblum/AbendLog
 ```
 
-The last two commands ask for the value. Enter the keystore password both times.
+The last command asks for the keystore password.
 
 | Secret | Value |
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | Base64-encoded release keystore |
-| `ANDROID_KEY_ALIAS` | Signing key alias |
 | `ANDROID_STORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_PASSWORD` | Signing key password |
 
 A release tag such as `v0.1.0` builds and verifies the signed APK and attaches it to the GitHub Release. Each higher semantic version produces a higher Android version code. Once the first release is published, enter the AbendLog GitHub repository URL in Obtainium's **Add App** screen. For a private repository, configure a GitHub token in Obtainium with read access to that repository. [Obtainium](https://github.com/ImranR98/Obtainium) · [Android APK signing](https://developer.android.com/tools/apksigner)
 

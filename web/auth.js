@@ -1,4 +1,6 @@
 const storage = "abendlog.session";
+// The Android app stays signed in between launches. Browsers forget the session with the tab.
+const store = () => navigator.userAgent.includes("AbendLogApp") ? localStorage : sessionStorage;
 let config;
 let refreshPending;
 
@@ -19,7 +21,7 @@ async function jsonRequest(url, options = {}) {
 const localPost = (url, body) => jsonRequest(url, {
   method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
 });
-const getSession = () => JSON.parse(sessionStorage.getItem(storage) || "null");
+const getSession = () => JSON.parse(store().getItem(storage) || "null");
 
 async function cognito(action, input) {
   const response = await fetch(`https://cognito-idp.${config.region}.amazonaws.com/`, {
@@ -42,7 +44,7 @@ function storeTokens(tokens, username, refresh) {
     expires: Date.now() + tokens.ExpiresIn * 1000,
     username,
   };
-  sessionStorage.setItem(storage, JSON.stringify(session));
+  store().setItem(storage, JSON.stringify(session));
   return session;
 }
 
@@ -109,7 +111,7 @@ export async function signOut(mode) {
 }
 
 export function forgetCloudSession() {
-  sessionStorage.removeItem(storage);
+  store().removeItem(storage);
 }
 
 export async function entriesRequest(path, entry) {
