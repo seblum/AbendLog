@@ -20,7 +20,7 @@ let loadError = "";
 let message = "";
 let dirty = false;
 let saving = false;
-let editing = null; // On a saved day: null, the one habit being changed, or "all".
+let editing = null; // The one habit being changed on a saved day.
 
 function header() {
   const nav = `<nav aria-label="Journal">
@@ -128,11 +128,9 @@ function entryCard() {
   const ids = Object.keys(habits);
   const logged = entry ? ids.filter(id => entry[id] !== undefined).length : 0;
   const complete = logged === ids.length;
-  const shown = !entry || editing === "all" ? ids : ids.filter(id => id === editing);
-  const all = editing === "all";
-  return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state"></span>
-      ${entry ? `<button class="fold" data-action="edit-all" aria-expanded="${all}">${all ? "Close" : "Edit all"}${icon("down")}</button>` : ""}</div>
-    ${entry && !all ? `<div class="points">${ids.map(id =>
+  const shown = !entry ? ids : ids.filter(id => id === editing);
+  return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state"></span></div>
+    ${entry ? `<div class="points">${ids.map(id =>
       `<button class="point ${entry[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>` : ""}
     ${shown.length ? `<form id="entry">${shown.map(id => field(id, controls[id][0], controls[id][1](entry?.[id]))).join("")}
       <div class="form-footer"><div id="save-message" class="feedback" role="status"></div>
@@ -175,7 +173,7 @@ function entriesTable() {
     const heading = e.date.slice(0, 7) === month ? "" :
       `<tr class="month"><th colspan="${columns.length + 1}" scope="colgroup">${shortDate(e.date, {month: "long", year: "numeric"})}</th></tr>`;
     month = e.date.slice(0, 7);
-    return `${heading}<tr><th scope="row"><button class="table-link" data-day="${e.date}" aria-label="Edit ${fullDate(e.date)}">${shortDate(e.date, {weekday: "short", day: "numeric"})}</button></th>
+    return `${heading}<tr><th scope="row"><button class="table-link" data-day="${e.date}" aria-label="Open ${fullDate(e.date)}">${shortDate(e.date, {weekday: "short", day: "numeric"})}</button></th>
       ${columns.map(([id]) => {
         const text = e[id] === undefined ? "–" : id === "waterBand" ? waterLabels[e[id]] : id === "coffeeCups" ? String(e[id]) : valueText(id, e[id]);
         return `<td class="rate-${rating(id, e[id]) ?? "none"}"><button data-day="${e.date}" data-point="${id}" aria-label="${habits[id].label} on ${fullDate(e.date)}: ${escape(text)}. Change">${escape(text)}</button></td>`;
@@ -321,15 +319,14 @@ root.addEventListener("click", async event => {
     const next = offset(day, Number(delta));
     selectDay(next > dayKey() ? dayKey() : next);
   } else if (target) {
-    selectDay(target, "checkin", point || "all");
-  } else if (point || action === "edit-all") {
+    selectDay(target, "checkin", point);
+  } else if (point) {
     if (!canLeave()) return;
-    const next = point || "all";
     dirty = false;
     message = "";
-    editing = editing === next ? null : next;
+    editing = editing === point ? null : point;
     renderJournal();
-    root.querySelector(point ? `[data-point="${point}"]` : '[data-action="edit-all"]').focus({preventScroll: true});
+    root.querySelector(`[data-point="${point}"]`).focus({preventScroll: true});
   } else if (action === "today") {
     selectDay(dayKey());
   } else if (action === "logout" && canLeave()) {
