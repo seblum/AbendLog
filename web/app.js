@@ -20,7 +20,7 @@ let loadError = "";
 let message = "";
 let dirty = false;
 let saving = false;
-let editing = null; // The one habit being changed on a saved day.
+let editing = null; // The one habit being changed.
 
 function header() {
   const nav = `<nav aria-label="Journal">
@@ -126,16 +126,14 @@ const controls = {
 function entryCard() {
   const entry = entries.find(e => e.date === day);
   const ids = Object.keys(habits);
-  const logged = entry ? ids.filter(id => entry[id] !== undefined).length : 0;
-  const complete = logged === ids.length;
-  const shown = !entry ? ids : ids.filter(id => id === editing);
+  const complete = ids.every(id => entry?.[id] !== undefined);
   return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state"></span></div>
-    ${entry ? `<div class="points">${ids.map(id =>
-      `<button class="point ${entry[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>` : ""}
-    ${shown.length ? `<form id="entry">${shown.map(id => field(id, controls[id][0], controls[id][1](entry?.[id]))).join("")}
-      <div class="form-footer"><div id="save-message" class="feedback" role="status"></div>
-        <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div></form>` :
-      `<p class="saved-note"><small>Tap a value to change it.</small><span class="sr-only" role="status">${escape(message)}</span></p>`}
+    <div class="points">${ids.map(id =>
+      `<button class="point ${entry?.[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry?.[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>
+    ${editing ? `<form id="entry">${field(editing, controls[editing][0], controls[editing][1](entry?.[editing]))}
+      <div class="form-footer"><div id="save-message" class="feedback" role="status"><span class="sr-only">${escape(message)}</span></div>
+        <button class="primary" type="submit">${icon("check")}Save</button></div></form>` :
+      `<p class="saved-note"><small>Tap a value to ${entry ? "change" : "add"} it.</small><span class="sr-only" role="status">${escape(message)}</span></p>`}
   </section>`;
 }
 
@@ -149,18 +147,18 @@ function readForm(form) {
   return found;
 }
 
+const periodName = days => days === 365 ? "1 year" : days + " days";
+
 function trends() {
   const range = entries.filter(e => e.date >= offset(day, 1 - period) && e.date <= day && e[habit] !== undefined);
   const stat = summary(range, habit);
-  const first = offset(day, 1 - period);
   return `<section class="card trends-card"><div class="card-head"><h2>Habit history</h2><label class="period-label"><span class="sr-only">Chart range</span><select id="period">
-    ${[7, 30, 90, 365].map(p => `<option value="${p}" ${p === period ? "selected" : ""}>${p} days</option>`).join("")}</select></label></div>
+    ${[7, 30, 90, 365].map(p => `<option value="${p}" ${p === period ? "selected" : ""}>${periodName(p)}</option>`).join("")}</select></label></div>
     <div class="habit-tabs" aria-label="Charted habit">${Object.entries(habits).map(([id, h]) =>
       `<button aria-pressed="${habit === id}" data-habit="${id}">${icon(h.icon)}${h.label}</button>`).join("")}</div>
-    <div class="chart-heading"><div><div class="stat">${escape(stat.number)}</div><span class="stat-label">${escape(stat.label)}</span></div>
-      <div class="range-note">${shortDate(first, {day: "numeric", month: "short", year: "numeric"})} – ${shortDate(day, {day: "numeric", month: "short", year: "numeric"})}<small>${range.length} of ${period} days logged</small></div></div>
-    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${period} days. Use left and right arrow keys to inspect dates. Daily values are also in the Entries tab."></canvas>
-    <div class="chart-foot"><small>Gaps are unlogged dates.</small><output id="chart-value" aria-live="polite"></output></div>
+    <div class="chart-heading"><div><div class="stat">${escape(stat.number)}</div><span class="stat-label">${escape(stat.label)}</span></div></div>
+    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${periodName(period)}. Use left and right arrow keys to inspect dates. Daily values are also in the Entries tab."></canvas>
+    <div class="chart-foot"><output id="chart-value" aria-live="polite"></output></div>
     ${range.length ? "" : '<p class="empty-copy">Save a check-in or choose an earlier period to see your history.</p>'}
   </section>`;
 }
@@ -399,7 +397,7 @@ root.addEventListener("submit", async event => {
   }
   const changes = Object.entries(found).filter(([id, value]) => value !== saved?.[id]);
   if (!changes.length) {
-    if (!saved) return setFeedback("save-message", "Fill in at least one value.");
+    if (saved?.[editing] === undefined) return setFeedback("save-message", "Enter a value first.");
     dirty = false;
     editing = null;
     return renderJournal();
@@ -412,9 +410,15 @@ root.addEventListener("submit", async event => {
     const result = await entriesRequest("/entries/" + day, {...Object.fromEntries(changes), version: saved?.version || 0});
     entries = entries.filter(e => e.date !== day).concat(result).sort((a, b) => a.date.localeCompare(b.date));
     dirty = false;
-    editing = null;
-    message = changes.length === 1 ? habits[changes[0][0]].label + " saved." : "Entry saved for " + shortDate(day) + ".";
+    message = habits[editing].label + " saved.";
+    // After adding a value, go on with the next empty one.
+    const added = saved?.[editing] === undefined;
+    const ids = Object.keys(habits);
+    const after = [...ids.slice(ids.indexOf(editing)), ...ids];
+    const current = editing;
+    editing = added ? after.find(id => result[id] === undefined) || null : null;
     renderJournal();
+    root.querySelector(`[data-point="${editing || current}"]`).focus({preventScroll: true});
   } catch (error) {
     if (error.status === 401) return expiredSession();
     setFeedback("save-message", error.message);
