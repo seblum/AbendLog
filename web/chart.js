@@ -27,6 +27,8 @@ export function mountChart(canvas, entries, end, days, habit) {
     const width = Math.round(canvas.clientWidth);
     const height = Math.round(canvas.clientHeight);
     if (!width || !height) return;
+    const css = getComputedStyle(canvas);
+    const color = name => css.getPropertyValue(name);
     const scale = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
@@ -42,13 +44,13 @@ export function mountChart(canvas, entries, end, days, habit) {
     ctx.font = "11px Inter, Arial, sans-serif";
     ctx.lineWidth = 1;
     for (const tick of ticks) {
-      ctx.strokeStyle = "#dfe6f2";
+      ctx.strokeStyle = color("--grid");
       ctx.beginPath();
       ctx.moveTo(left, y(tick));
       ctx.lineTo(right, y(tick));
       ctx.stroke();
       ctx.textAlign = "right";
-      ctx.fillStyle = "#566780";
+      ctx.fillStyle = color("--muted");
       ctx.fillText(sleep ? tick + "h" : water ? waterLabels[tick] : coffee ? String(tick) : tick ? "Yes" : "No", left - 6, y(tick) + 3);
     }
     const labels = days === 7 ? [0, 1, 2, 3, 4, 5, 6] : [0, Math.floor(days / 3), Math.floor(2 * days / 3), days - 1];
@@ -66,7 +68,7 @@ export function mountChart(canvas, entries, end, days, habit) {
         if (!segment.length) return;
         const path = new Path2D();
         segment.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py));
-        ctx.strokeStyle = "#365fc2";
+        ctx.strokeStyle = color("--chart");
         ctx.lineWidth = 2.5;
         ctx.lineJoin = "round";
         ctx.stroke(path);
@@ -75,7 +77,7 @@ export function mountChart(canvas, entries, end, days, habit) {
         path.closePath();
         ctx.fillStyle = gradient;
         ctx.fill(path);
-        ctx.fillStyle = "#365fc2";
+        ctx.fillStyle = color("--chart");
         for (const [px, py] of segment) {
           ctx.beginPath();
           ctx.arc(px, py, days > 90 ? 1.2 : days > 7 ? 2.4 : 3.6, 0, 2 * Math.PI);
@@ -97,9 +99,9 @@ export function mountChart(canvas, entries, end, days, habit) {
         ctx.moveTo(x(i), bottom);
         ctx.lineTo(x(i), py);
         ctx.lineWidth = Math.min(9, Math.max(1, step * 0.45));
-        ctx.strokeStyle = "#9cb4ed";
+        ctx.strokeStyle = color("--bar");
         ctx.stroke();
-        ctx.fillStyle = "#315dbe";
+        ctx.fillStyle = color("--chart");
         ctx.beginPath();
         ctx.arc(x(i), py, radius, 0, 2 * Math.PI);
         ctx.fill();
@@ -107,7 +109,7 @@ export function mountChart(canvas, entries, end, days, habit) {
     }
     if (selected !== -1) {
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = "#7585aa";
+      ctx.strokeStyle = color("--muted");
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x(selected), top);

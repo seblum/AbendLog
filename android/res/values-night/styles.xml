@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets the website's Auto appearance follow the phone. -->
+<resources>
+    <style name="Journal" parent="@android:style/Theme.Material.NoActionBar"/>
+</resources>

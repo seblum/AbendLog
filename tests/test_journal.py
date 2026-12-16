@@ -86,7 +86,17 @@ class LocalJournalTest(unittest.TestCase):
         self.assertEqual(self.request("PUT", "/entries/2024-02-29", ENTRY, {"Origin": "https://another.example"})[0], 403)
         self.assertEqual(self.request("GET", WINDOW)[1]["entries"], [])
 
-    def test_older_journal_keeps_its_entries_when_habits_are_added(self):
+    def test_single_habits_are_saved_without_touching_the_others(self):
+        self.setup_login()
+        day = "/entries/2024-02-29"
+        first = {"date": "2024-02-29", "coffeeCups": 1, "version": 1}
+        self.assertEqual(self.request("PUT", day, {"coffeeCups": 1, "version": 0})[:2], (200, first))
+        self.assertEqual(self.request("PUT", day, {"sweets": False, "version": 1})[:2], (200, {**first, "sweets": False, "version": 2}))
+        self.assertEqual(self.request("PUT", day, {"coffeeCups": 0, "version": 2})[:2], (200, {**first, "coffeeCups": 0, "sweets": False, "version": 3}))
+        self.assertEqual(self.request("PUT", day, {"coffeeCups": 4, "version": 2})[0], 409)
+        self.assertEqual(self.request("PUT", day, {"version": 3})[0], 400)
+
+    def test_older_journal_keeps_its_entries_and_accepts_single_habits(self):
         with closing(sqlite3.connect(":memory:")) as db:
             db.row_factory = sqlite3.Row
             db.execute("""CREATE TABLE entries (username TEXT NOT NULL, date TEXT NOT NULL, sleepMinutes INTEGER NOT NULL,
@@ -95,9 +105,10 @@ class LocalJournalTest(unittest.TestCase):
             db.execute("INSERT INTO entries VALUES ('seblum','2024-02-28',400,1,0,0,1,1)")
             prepare(db)
             prepare(db)
-            window = {"from": "2024-02-28", "to": "2024-02-28"}
-            old = list_entries(db, "seblum", window)["entries"][0]
-            self.assertNotIn("coffeeCups", old)
-            self.assertNotIn("sweets", old)
-            save_entry(db, "seblum", "2024-02-28", {**old, "coffeeCups": 2, "sweets": False})
-            self.assertEqual(list_entries(db, "seblum", window)["entries"], [{**old, "coffeeCups": 2, "sweets": False, "version": 2}])
+            window = {"from": "2024-02-01", "to": "2024-02-29"}
+            old = {"date": "2024-02-28", "sleepMinutes": 400, "waterBand": 1, "meat": False, "alcohol": False, "sport": True, "version": 1}
+            self.assertEqual(list_entries(db, "seblum", window)["entries"], [old])
+            save_entry(db, "seblum", "2024-02-28", {"coffeeCups": 2, "version": 1})
+            save_entry(db, "seblum", "2024-02-29", {"sweets": True, "version": 0})
+            self.assertEqual(list_entries(db, "seblum", window)["entries"],
+                             [{**old, "coffeeCups": 2, "version": 2}, {"date": "2024-02-29", "sweets": True, "version": 1}])

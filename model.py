@@ -28,26 +28,36 @@ def date_range(params):
     return start.isoformat(), end.isoformat()
 
 
+YES_NO = ("meat", "sweets", "alcohol", "sport")
+
+
 def check_entry(day, body):
+    """Return the habits to save. Any of them can be left out, and then keep their saved value."""
     calendar_day(day)
     if not isinstance(body, dict):
-        raise Problem(400, "Enter all seven habits.")
-    entry = {"date": day}
-    for field in ("meat", "sweets", "alcohol", "sport"):
-        if type(body.get(field)) is not bool:
-            raise Problem(400, f"Choose yes or no for {field}.")
-        entry[field] = body[field]
+        raise Problem(400, "Enter at least one habit.")
+    entry = {}
+    for field in YES_NO:
+        if field in body:
+            if type(body[field]) is not bool:
+                raise Problem(400, f"Choose yes or no for {field}.")
+            entry[field] = body[field]
     for field, maximum, message in (
         ("sleepMinutes", 1440, "Enter between 0 and 24 hours of sleep."),
         ("waterBand", 4, "Choose a water range."),
         ("coffeeCups", 30, "Enter between 0 and 30 cups of coffee."),
-        ("version", 2**31 - 1, "Reload the entry before saving."),
     ):
-        value = body.get(field)
-        if type(value) is not int or not 0 <= value <= maximum:
-            raise Problem(400, message)
-        entry[field] = value
-    return entry
+        if field in body:
+            entry[field] = whole_number(body[field], maximum, message)
+    if not entry:
+        raise Problem(400, "Enter at least one habit.")
+    return entry, whole_number(body.get("version"), 2**31 - 1, "Reload the entry before saving.")
+
+
+def whole_number(value, maximum, message):
+    if type(value) is not int or not 0 <= value <= maximum:
+        raise Problem(400, message)
+    return value
 
 
 def read_json(raw):

@@ -14,7 +14,7 @@ Open the site and choose a password for the local `seblum` account. Returning vi
 
 The server listens on loopback. Personal entries, password hashes and sessions live in `.abendlog/journal.sqlite3`, excluded from Git. Stop the server before copying this file for a backup. Run `python3 server.py --reset-password` to change the local password and revoke existing sessions. Use `--port` and `--database` for a separate local instance.
 
-Sleep is stored in minutes. Water is stored as a range. Pick the highest threshold you passed. Exactly 2 L belongs in the **>1 L** range. Coffee is a number of cups from 0 to 30. Sport, meat, sweets and alcohol each take an explicit yes or no. Entries from before coffee or sweets tracking have no value for them until you edit them. Saving an existing date updates it, and simultaneous edits raise a conflict so you can reload the latest version.
+Sleep is stored in minutes. Water is stored as a range. Pick the highest threshold you passed. Exactly 2 L belongs in the **>1 L** range. Coffee is a number of cups from 0 to 30. Sport, meat, sweets and alcohol each take an explicit yes or no. Any value can be left out and added later, and each one can be changed on its own. Saving an existing date updates it, and simultaneous edits raise a conflict so you can reload the latest version.
 
 ## Service and infrastructure
 
@@ -41,7 +41,7 @@ Authentication uses GitHub OIDC, restricted to this repository's main branch. No
 
 ## Android and Obtainium
 
-The app shows the AbendLog website in its own window and stays signed in for up to 30 days. Links to other sites open in your browser. The package ID for releases is `me.seblum.abendlog`. The debug build has a separate package ID.
+The app shows the AbendLog website in its own window and stays signed in for up to 30 days. Links to other sites open in your browser. The status bar follows the website's light or dark appearance. The package ID for releases is `me.seblum.abendlog`. The debug build has a separate package ID.
 
 For a local debug build, use JDK 17 and set `ANDROID_HOME` to an Android SDK containing `platforms;android-35` and `build-tools;35.0.0`.
 
