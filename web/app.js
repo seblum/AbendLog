@@ -147,18 +147,18 @@ function readForm(form) {
   return found;
 }
 
+const periodName = days => days === 365 ? "1 year" : days + " days";
+
 function trends() {
   const range = entries.filter(e => e.date >= offset(day, 1 - period) && e.date <= day && e[habit] !== undefined);
   const stat = summary(range, habit);
-  const first = offset(day, 1 - period);
   return `<section class="card trends-card"><div class="card-head"><h2>Habit history</h2><label class="period-label"><span class="sr-only">Chart range</span><select id="period">
-    ${[7, 30, 90, 365].map(p => `<option value="${p}" ${p === period ? "selected" : ""}>${p} days</option>`).join("")}</select></label></div>
+    ${[7, 30, 90, 365].map(p => `<option value="${p}" ${p === period ? "selected" : ""}>${periodName(p)}</option>`).join("")}</select></label></div>
     <div class="habit-tabs" aria-label="Charted habit">${Object.entries(habits).map(([id, h]) =>
       `<button aria-pressed="${habit === id}" data-habit="${id}">${icon(h.icon)}${h.label}</button>`).join("")}</div>
-    <div class="chart-heading"><div><div class="stat">${escape(stat.number)}</div><span class="stat-label">${escape(stat.label)}</span></div>
-      <div class="range-note">${shortDate(first, {day: "numeric", month: "short", year: "numeric"})} – ${shortDate(day, {day: "numeric", month: "short", year: "numeric"})}<small>${range.length} of ${period} days logged</small></div></div>
-    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${period} days. Use left and right arrow keys to inspect dates. Daily values are also in the Entries tab."></canvas>
-    <div class="chart-foot"><small>Gaps are unlogged dates.</small><output id="chart-value" aria-live="polite"></output></div>
+    <div class="chart-heading"><div><div class="stat">${escape(stat.number)}</div><span class="stat-label">${escape(stat.label)}</span></div></div>
+    <canvas id="chart" class="full-chart" tabindex="0" role="img" aria-label="${habits[habit].label} over ${periodName(period)}. Use left and right arrow keys to inspect dates. Daily values are also in the Entries tab."></canvas>
+    <div class="chart-foot"><output id="chart-value" aria-live="polite"></output></div>
     ${range.length ? "" : '<p class="empty-copy">Save a check-in or choose an earlier period to see your history.</p>'}
   </section>`;
 }

@@ -148,7 +148,6 @@ canvas { display: block; width: 100%; }
 .text-btn, .table-link { color: var(--link); font-size: 13px; font-weight: 580; padding: 4px 0; }
 .text-btn:hover, .table-link:hover { text-decoration: underline; }
 .text-btn .icon { width: 16px; }
-.range-note small { display: block; }
 .empty-copy { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .status-card, .trends-card { margin-top: 21px; padding: 27px; }
 .trends-card .card-head { margin-bottom: 19px; }
@@ -157,7 +156,6 @@ canvas { display: block; width: 100%; }
 .habit-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; min-height: 36px; border: 1px solid var(--field-line); border-radius: 9px; font-size: 13px; }
 .habit-tabs .icon { width: 16px; height: 16px; }
 .chart-heading { margin-top: 23px; align-items: flex-end; }
-.range-note, .range-note small { text-align: right; font-size: 13px; color: var(--muted); }
 .full-chart { height: 224px; margin: 16px 0 10px; }
 .chart-foot { align-items: baseline; min-height: 24px; }
 .chart-foot output { color: var(--soft-ink); font-size: 13px; font-weight: 540; }
@@ -221,7 +219,6 @@ canvas { display: block; width: 100%; }
   .habit-tabs button { padding: 6px 8px; }
   .habit-tabs .icon { display: none; }
   .chart-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .range-note, .range-note small { text-align: left; }
   .table-card { margin-top: 13px; padding: 18px 8px; }
   .entries-table { font-size: 12px; }
   .table-card h2 { font-size: 24px; white-space: nowrap; }
