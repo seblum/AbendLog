@@ -68,7 +68,6 @@ def build(args):
         work = Path(folder)
         resources = work / "res"
         shutil.copytree(ROOT / "res", resources)
-        (resources / "values").mkdir()
         strings = ET.Element("resources")
         ET.SubElement(strings, "string", name="website", translatable="false").text = url
         ET.ElementTree(strings).write(resources / "values/site.xml", encoding="utf-8")

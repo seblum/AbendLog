@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-from model import Problem, check_entry, conflict, date_range, read_json
+from model import YES_NO, Problem, check_entry, conflict, date_range, read_json
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "web"
@@ -31,22 +31,29 @@ CREATE TABLE IF NOT EXISTS account (
 CREATE TABLE IF NOT EXISTS sessions (
     digest TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS entries (
-    username TEXT NOT NULL, date TEXT NOT NULL,
-    sleepMinutes INTEGER NOT NULL, waterBand INTEGER NOT NULL,
-    meat INTEGER NOT NULL, alcohol INTEGER NOT NULL, sport INTEGER NOT NULL,
-    coffeeCups INTEGER, sweets INTEGER, version INTEGER NOT NULL, PRIMARY KEY (username, date)
-);
+"""
+HABITS = ("sleepMinutes", "waterBand", "coffeeCups", "meat", "sweets", "alcohol", "sport")
+ENTRIES = f"""
+CREATE TABLE entries (
+    username TEXT NOT NULL, date TEXT NOT NULL, {", ".join(name + " INTEGER" for name in HABITS)},
+    version INTEGER NOT NULL, PRIMARY KEY (username, date)
+)
 """
 
 
 def prepare(db):
     db.executescript(SCHEMA)
-    # Habits added later have no value in older entries.
-    existing = {row[1] for row in db.execute("PRAGMA table_info(entries)")}
-    for column in ("coffeeCups", "sweets"):
-        if column not in existing:
-            db.execute(f"ALTER TABLE entries ADD COLUMN {column} INTEGER")
+    columns = {row[1]: row[3] for row in db.execute("PRAGMA table_info(entries)")}
+    if not columns:
+        db.execute(ENTRIES)
+    elif any(columns.get(name, 1) for name in HABITS):
+        # Older journals lack some habits or require all of them. Copy them into the current table.
+        shared = ",".join(["username", "date", *(name for name in HABITS if name in columns), "version"])
+        db.execute("ALTER TABLE entries RENAME TO entries_before")
+        db.execute(ENTRIES)
+        db.execute(f"INSERT INTO entries ({shared}) SELECT {shared} FROM entries_before")
+        db.execute("DROP TABLE entries_before")
+    db.commit()
 
 
 def password_digest(password, salt):
@@ -95,37 +102,34 @@ def authenticate(db, path, body):
     return {"username": ACCOUNT}, {"Set-Cookie": session_cookie(token, SESSION_SECONDS)}
 
 
+def public_entry(row):
+    entry = {"date": row["date"], "version": row["version"]}
+    for name in HABITS:
+        if row[name] is not None:
+            entry[name] = bool(row[name]) if name in YES_NO else row[name]
+    return entry
+
+
 def list_entries(db, user, params):
     start, end = date_range(params)
-    rows = db.execute("""
-        SELECT date,sleepMinutes,waterBand,coffeeCups,meat,sweets,alcohol,sport,version FROM entries
-        WHERE username=? AND date BETWEEN ? AND ? ORDER BY date
-    """, (user, start, end))
-    entries = []
-    for row in rows:
-        entry = {key: row[key] for key in row.keys() if row[key] is not None}
-        entries.append({key: bool(value) if key in ("meat", "sweets", "alcohol", "sport") else value for key, value in entry.items()})
-    return {"entries": entries}
+    rows = db.execute("SELECT * FROM entries WHERE username=? AND date BETWEEN ? AND ? ORDER BY date", (user, start, end))
+    return {"entries": [public_entry(row) for row in rows]}
 
 
 def save_entry(db, user, day, body):
-    entry = check_entry(day, body)
-    params = {**entry, "username": user}
-    if entry["version"] == 0:
-        result = db.execute("""
-            INSERT INTO entries (username,date,sleepMinutes,waterBand,coffeeCups,meat,sweets,alcohol,sport,version)
-            VALUES (:username,:date,:sleepMinutes,:waterBand,:coffeeCups,:meat,:sweets,:alcohol,:sport,1)
-            ON CONFLICT(username,date) DO NOTHING
-        """, params)
+    habits, expected = check_entry(day, body)
+    names = list(habits)  # Checked names only, so they are safe to use in SQL.
+    if expected == 0:
+        result = db.execute(
+            f"INSERT INTO entries (username,date,version,{','.join(names)}) VALUES (?,?,1{',?' * len(names)}) ON CONFLICT DO NOTHING",
+            (user, day, *habits.values()))
     else:
-        result = db.execute("""
-            UPDATE entries SET sleepMinutes=:sleepMinutes, waterBand=:waterBand, coffeeCups=:coffeeCups,
-                meat=:meat, sweets=:sweets, alcohol=:alcohol, sport=:sport, version=version+1
-            WHERE username=:username AND date=:date AND version=:version
-        """, params)
+        result = db.execute(
+            f"UPDATE entries SET version=version+1,{','.join(name + '=?' for name in names)} WHERE username=? AND date=? AND version=?",
+            (*habits.values(), user, day, expected))
     if result.rowcount != 1:
         raise conflict()
-    return {**entry, "version": entry["version"] + 1}
+    return public_entry(db.execute("SELECT * FROM entries WHERE username=? AND date=?", (user, day)).fetchone())
 
 
 class JournalHandler(BaseHTTPRequestHandler):

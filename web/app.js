@@ -21,14 +21,18 @@ let loadError = "";
 let message = "";
 let dirty = false;
 let saving = false;
-let unfolded = false;
+let editing = null; // On a saved day: null, the one habit being changed, or "all".
 
 function header() {
   const nav = `<nav aria-label="Journal">
     ${[["checkin", "journal", "Check-in"], ["trends", "chart", "Trends"], ["entries", "table", "Entries"]].map(([id, symbol, label]) =>
       `<button class="nav-tab ${view === id ? "active" : ""}" data-view="${id}" ${view === id ? 'aria-current="page"' : ""}>${icon(symbol)}${label}</button>`).join("")}</nav>`;
   return `<header class="topbar"><div class="top-inner">${brand}${nav}
-    <div class="account"><span class="avatar">${escape(auth.username[0].toUpperCase())}</span><span>${escape(auth.username)}</span><button class="icon-btn" data-action="logout" aria-label="Sign out" title="Sign out">${icon("exit")}</button></div></div></header>`;
+    <details class="account"><summary aria-label="Settings for ${escape(auth.username)}"><span class="avatar">${escape(auth.username[0].toUpperCase())}</span><span>${escape(auth.username)}</span>${icon("down")}</summary>
+      <div class="account-menu"><fieldset class="segments"><legend>Appearance</legend>${[["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]].map(([id, label]) =>
+        `<label><input type="radio" name="theme" value="${id}" ${window.abendlogTheme.choice() === id ? "checked" : ""}><span>${label}</span></label>`).join("")}</fieldset>
+        <small>Auto follows your device.</small>
+        <button class="menu-item" data-action="logout">${icon("exit")}Sign out</button></div></details></div></header>`;
 }
 
 const stages = {
@@ -97,38 +101,56 @@ function dateControls() {
 
 function segments(name, options, selected, title) {
   return `<fieldset class="segments"><legend class="sr-only">${title}</legend>${options.map(([value, label, description]) =>
-    `<label title="${escape(description || label)}"><input type="radio" name="${name}" value="${value}" ${String(selected) === String(value) ? "checked" : ""} required><span>${escape(label)}</span></label>`).join("")}</fieldset>`;
+    `<label title="${escape(description || label)}"><input type="radio" name="${name}" value="${value}" ${String(selected) === String(value) ? "checked" : ""}><span>${escape(label)}</span></label>`).join("")}</fieldset>`;
 }
 function stepper(name, value, unit, title) {
   return `<div class="stepper"><button type="button" data-step="-1" aria-label="One ${unit} less">−</button>
-    <input name="${name}" type="number" inputmode="numeric" min="0" max="30" step="1" required placeholder="0" aria-label="${title}" value="${value ?? ""}">
+    <input name="${name}" type="number" inputmode="numeric" min="0" max="30" step="1" ${value === undefined ? "" : "required"} placeholder="0" aria-label="${title}" value="${value ?? ""}">
     <button type="button" data-step="1" aria-label="One ${unit} more">+</button><span>${unit}s</span></div>`;
 }
 function field(key, helper, control) {
   return `<div class="entry-row"><div class="field-intro"><span class="tile">${icon(habits[key].icon)}</span><div><h3>${habits[key].label}</h3><small>${helper}</small></div></div>${control}</div>`;
 }
-function entryForm() {
+const yesNo = [[false, "No"], [true, "Yes"]];
+const controls = {
+  sleepMinutes: ["Last night's sleep", sleep => `<div class="sleep-inputs">
+    <label><input aria-label="Hours of sleep" name="hours" type="number" inputmode="numeric" min="0" max="24" step="1" ${sleep === undefined ? "" : "required"} placeholder="0" value="${sleep === undefined ? "" : Math.floor(sleep / 60)}"><span>h</span></label>
+    <label><input aria-label="Minutes of sleep" name="minutes" type="number" inputmode="numeric" min="0" max="59" step="1" placeholder="00" value="${sleep === undefined ? "" : String(sleep % 60).padStart(2, "0")}"><span>min</span></label></div>`],
+  waterBand: ["Highest threshold you passed", band => segments("waterBand", waterLabels.map((s, i) => [i, s, waterRanges[i]]), band, "Water intake")],
+  coffeeCups: ["Cups you drank today", count => stepper("coffeeCups", count, "cup", "Cups of coffee")],
+  sport: ["Did you exercise?", value => segments("sport", yesNo, value, "Did you exercise?")],
+  meat: ["Did you eat meat?", value => segments("meat", yesNo, value, "Did you eat meat?")],
+  sweets: ["Did you eat sweets?", value => segments("sweets", yesNo, value, "Did you eat sweets?")],
+  alcohol: ["Did you drink alcohol?", value => segments("alcohol", yesNo, value, "Did you drink alcohol?")],
+};
+
+function entryCard() {
   const entry = entries.find(e => e.date === day);
-  const sleep = entry?.sleepMinutes;
-  const boolOptions = [[false, "No"], [true, "Yes"]];
-  // A saved day is folded until you want to change it.
-  const [open, close] = entry ?
-    [`<details class="card entry-card saved" ${unfolded ? "open" : ""}><summary class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state saved">${icon("check")}Saved</span><span class="fold">Edit${icon("down")}</span></summary>`, "</details>"] :
-    ['<section class="card entry-card"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state">New entry</span></div>', "</section>"];
-  return `${open}
-    <form id="entry" data-version="${entry?.version || 0}">
-    ${field("sleepMinutes", "Last night's sleep", `<div class="sleep-inputs">
-      <label><input aria-label="Hours of sleep" name="hours" type="number" inputmode="numeric" min="0" max="24" step="1" required placeholder="0" value="${sleep === undefined ? "" : Math.floor(sleep / 60)}"><span>h</span></label>
-      <label><input aria-label="Minutes of sleep" name="minutes" type="number" inputmode="numeric" min="0" max="59" step="1" placeholder="00" value="${sleep === undefined ? "" : String(sleep % 60).padStart(2, "0")}"><span>min</span></label></div>`)}
-    ${field("waterBand", "Highest threshold you passed", segments("waterBand", waterLabels.map((s, i) => [i, s, waterRanges[i]]), entry?.waterBand, "Water intake"))}
-    ${field("coffeeCups", "Cups you drank today", stepper("coffeeCups", entry?.coffeeCups, "cup", "Cups of coffee"))}
-    ${field("sport", "Did you exercise?", segments("sport", boolOptions, entry?.sport, "Did you exercise?"))}
-    ${field("meat", "Did you eat meat?", segments("meat", boolOptions, entry?.meat, "Did you eat meat?"))}
-    ${field("sweets", "Did you eat sweets?", segments("sweets", boolOptions, entry?.sweets, "Did you eat sweets?"))}
-    ${field("alcohol", "Did you drink alcohol?", segments("alcohol", boolOptions, entry?.alcohol, "Did you drink alcohol?"))}
-    <div class="form-footer"><div id="save-message" class="feedback" role="status">${escape(message)}</div>
-      <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div>
-    </form>${close}`;
+  const ids = Object.keys(habits);
+  const logged = entry ? ids.filter(id => entry[id] !== undefined).length : 0;
+  const complete = logged === ids.length;
+  const shown = !entry || editing === "all" ? ids : ids.filter(id => id === editing);
+  const status = complete ? icon("check") + "Saved" : entry ? `${logged} of ${ids.length} saved` : "New entry";
+  const all = editing === "all";
+  return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state ${complete ? "saved" : entry ? "partial" : ""}">${status}</span>
+      ${entry ? `<button class="fold" data-action="edit-all" aria-expanded="${all}">${all ? "Close" : "Edit all"}${icon("down")}</button>` : ""}</div>
+    ${entry && !all ? `<div class="points">${ids.map(id =>
+      `<button class="point ${entry[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>` : ""}
+    ${shown.length ? `<form id="entry">${shown.map(id => field(id, controls[id][0], controls[id][1](entry?.[id]))).join("")}
+      <div class="form-footer"><div id="save-message" class="feedback" role="status"></div>
+        <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div></form>` :
+      `<p class="feedback saved-note" role="status">${escape(message || "Tap a value to change it.")}</p>`}
+  </section>`;
+}
+
+// Reads the filled-in habits from the form. Empty ones are left out.
+function readForm(form) {
+  const fields = new FormData(form);
+  const found = {};
+  if (fields.get("hours") || fields.get("minutes")) found.sleepMinutes = Number(fields.get("hours")) * 60 + Number(fields.get("minutes"));
+  for (const id of ["waterBand", "coffeeCups"]) if (fields.get(id)) found[id] = Number(fields.get(id));
+  for (const id of ["sport", "meat", "sweets", "alcohol"]) if (fields.has(id)) found[id] = fields.get(id) === "true";
+  return found;
 }
 
 function trends() {
@@ -158,7 +180,7 @@ function entriesTable() {
     return `${heading}<tr><th scope="row"><button class="table-link" data-day="${e.date}" aria-label="Edit ${fullDate(e.date)}">${shortDate(e.date, {weekday: "short", day: "numeric"})}</button></th>
       ${columns.map(([id]) => {
         const text = e[id] === undefined ? "–" : id === "waterBand" ? waterLabels[e[id]] : id === "coffeeCups" ? String(e[id]) : valueText(id, e[id]);
-        return `<td class="rate-${rating(id, e[id]) ?? "none"}">${escape(text)}</td>`;
+        return `<td class="rate-${rating(id, e[id]) ?? "none"}"><button data-day="${e.date}" data-point="${id}" aria-label="${habits[id].label} on ${fullDate(e.date)}: ${escape(text)}. Change">${escape(text)}</button></td>`;
       }).join("")}</tr>`;
   }).join("");
   return `<section class="card table-card"><div class="card-head"><h2>Daily values</h2>
@@ -180,7 +202,7 @@ function renderJournal() {
       ${table ? "" : dateControls()}</section>
     ${isLoading || (table && !allEntries && !loadError) ? '<div class="card status-card" role="status">Opening your entries…</div>' :
       loadError ? `<div class="card status-card" role="alert">${escape(loadError)} <button class="text-btn" data-action="reload">Try again</button></div>` :
-      table ? entriesTable() : trend ? trends() : entryForm()}
+      table ? entriesTable() : trend ? trends() : entryCard()}
   </main>`;
   mountChart(document.getElementById("chart"), entries, day, period, habit);
 }
@@ -245,7 +267,7 @@ function canLeave() {
   return !dirty || window.confirm("Discard your unsaved changes for " + shortDate(day) + "?");
 }
 
-async function selectDay(next, nextView = view, edit = false) {
+async function selectDay(next, nextView = view, edit = null) {
   if (saving || !next || !/^\d{4}-\d{2}-\d{2}$/.test(next) || next > dayKey()) {
     const picker = document.getElementById("day");
     if (picker) picker.value = day;
@@ -258,7 +280,7 @@ async function selectDay(next, nextView = view, edit = false) {
   }
   day = next;
   view = nextView;
-  unfolded = edit;
+  editing = edit;
   await loadJournal();
 }
 
@@ -270,7 +292,7 @@ function setFeedback(id, text) {
 root.addEventListener("click", async event => {
   const button = event.target.closest("button");
   if (!button || saving) return;
-  const {action, delta, day: target, habit: metric, step, view: page} = button.dataset;
+  const {action, delta, day: target, habit: metric, step, point, view: page} = button.dataset;
   if (step) {
     const input = button.parentElement.querySelector("input");
     input.value = Math.min(30, Math.max(0, Number(input.value) + Number(step)));
@@ -278,7 +300,7 @@ root.addEventListener("click", async event => {
   } else if (page && page !== view && canLeave()) {
     dirty = false;
     message = "";
-    unfolded = false;
+    editing = null;
     const reload = view === "entries" || loadError;
     view = page;
     if (page === "entries") await loadAllEntries();
@@ -292,7 +314,15 @@ root.addEventListener("click", async event => {
     const next = offset(day, Number(delta));
     await selectDay(next > dayKey() ? dayKey() : next);
   } else if (target) {
-    await selectDay(target, "checkin", true);
+    await selectDay(target, "checkin", point || "all");
+  } else if (point || action === "edit-all") {
+    if (!canLeave()) return;
+    const next = point || "all";
+    dirty = false;
+    message = "";
+    editing = editing === next ? null : next;
+    renderJournal();
+    root.querySelector(point ? `[data-point="${point}"]` : '[data-action="edit-all"]').focus({preventScroll: true});
   } else if (action === "today") {
     await selectDay(dayKey());
   } else if (action === "logout" && canLeave()) {
@@ -307,7 +337,6 @@ root.addEventListener("click", async event => {
       renderLogin();
     } catch (error) { window.alert(error.message); }
   } else if (action === "reload" && canLeave()) {
-    unfolded = true;
     await (view === "entries" ? loadAllEntries() : loadJournal());
   } else if (action === "restart") {
     await boot();
@@ -318,6 +347,7 @@ root.addEventListener("click", async event => {
 });
 
 root.addEventListener("change", event => {
+  if (event.target.name === "theme") window.abendlogTheme.choose(event.target.value);
   if (event.target.id === "day") selectDay(event.target.value);
   if (event.target.id === "period") {
     period = Number(event.target.value);
@@ -330,7 +360,7 @@ root.addEventListener("input", event => {
   if (!event.target.closest("#entry")) return;
   dirty = true;
   const form = document.getElementById("entry");
-  form.elements.hours.setCustomValidity("");
+  form.elements.hours?.setCustomValidity("");
   document.getElementById("entry-state").className = "entry-state";
   form.closest(".entry-card").classList.remove("saved");
   setFeedback("entry-state", "Unsaved");
@@ -358,24 +388,29 @@ root.addEventListener("submit", async event => {
     return;
   }
   if (form.id !== "entry") return;
-  const fields = new FormData(form);
-  const sleepMinutes = Number(fields.get("hours")) * 60 + Number(fields.get("minutes"));
-  if (sleepMinutes > 1440) {
+  const saved = entries.find(e => e.date === day);
+  const found = readForm(form);
+  if (found.sleepMinutes > 1440) {
     form.elements.hours.setCustomValidity("Sleep can total at most 24 hours.");
     form.reportValidity();
     return;
   }
-  const entry = {sleepMinutes, waterBand: Number(fields.get("waterBand")), coffeeCups: Number(fields.get("coffeeCups")), version: Number(form.dataset.version)};
-  for (const id of ["sport", "meat", "sweets", "alcohol"]) entry[id] = fields.get(id) === "true";
+  const changes = Object.entries(found).filter(([id, value]) => value !== saved?.[id]);
+  if (!changes.length) {
+    if (!saved) return setFeedback("save-message", "Fill in at least one value.");
+    dirty = false;
+    editing = null;
+    return renderJournal();
+  }
   saving = true;
   form.inert = true;
   setFeedback("save-message", "Saving…");
   try {
-    const saved = await entriesRequest("/entries/" + day, entry);
-    entries = entries.filter(e => e.date !== day).concat(saved).sort((a, b) => a.date.localeCompare(b.date));
+    const result = await entriesRequest("/entries/" + day, {...Object.fromEntries(changes), version: saved?.version || 0});
+    entries = entries.filter(e => e.date !== day).concat(result).sort((a, b) => a.date.localeCompare(b.date));
     dirty = false;
-    unfolded = false;
-    message = "Entry saved for " + shortDate(day) + ".";
+    editing = null;
+    message = changes.length === 1 ? habits[changes[0][0]].label + " saved." : "Entry saved for " + shortDate(day) + ".";
     renderJournal();
   } catch (error) {
     if (error.status === 401) return expiredSession();
@@ -392,6 +427,23 @@ root.addEventListener("submit", async event => {
     form.inert = false;
     saving = false;
   }
+});
+
+window.addEventListener("themechange", () => {
+  unmountChart();
+  mountChart(document.getElementById("chart"), entries, day, period, habit);
+});
+
+// Close the settings menu like any other menu.
+document.addEventListener("click", event => {
+  const menu = root.querySelector("details.account[open]");
+  if (menu && !menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener("keydown", event => {
+  const menu = root.querySelector("details.account[open]");
+  if (event.key !== "Escape" || !menu) return;
+  menu.open = false;
+  menu.querySelector("summary").focus();
 });
 
 // The Android app can stay open overnight. Move an untouched check-in to the new day.
