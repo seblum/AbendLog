@@ -5,7 +5,7 @@
   --soft: #eaf0fc; --soft-ink: #274ca0; --active-line: #7091d3;
   --field: #fff; --field-line: #c9d4e4; --field-ink: #4a5d77;
   --error: #fbeceb; --error-ink: #96323a;
-  --saved: #e6f5e9; --saved-line: #8cc99a; --saved-row: #cbe5d1;
+  --saved: #e6f5e9; --saved-line: #8cc99a; --saved-row: #cbe5d1; --saved-tile: #cdebd4; --saved-ink: #23693a;
   --rate-0: #b5dfbd; --rate-1: #dcecb4; --rate-2: #fbe9a3; --rate-3: #f9cb9d; --rate-4: #f2aca6; --rate-ink: #1c2b22;
   --grid: #dfe6f2; --chart: #365fc2; --bar: #9cb4ed;
   --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
@@ -20,7 +20,7 @@
   --soft: #263859; --soft-ink: #b3c9ff; --active-line: #6f93e6;
   --field: #1f2c42; --field-line: #3c4d68; --field-ink: #c6d3e6;
   --error: #43242a; --error-ink: #ffb9bd;
-  --saved: #16301f; --saved-line: #3d7a4f; --saved-row: #2a4a35;
+  --saved: #16301f; --saved-line: #3d7a4f; --saved-row: #2a4a35; --saved-tile: #21502f; --saved-ink: #a5e0b6;
   --rate-0: #245c3b; --rate-1: #4b5d27; --rate-2: #6c591b; --rate-3: #7a4a20; --rate-4: #783331; --rate-ink: #f3f6fb;
   --grid: #2d3c54; --chart: #8badff; --bar: #4467b5;
 }
@@ -113,12 +113,13 @@ small, .stat-label { font-size: 13px; }
 .fold .icon { width: 16px; }
 .fold[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .points { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-top: 14px; }
-.point { display: grid; justify-items: center; gap: 2px; padding: 11px 4px 10px; border: 1px solid var(--field-line); border-radius: 11px; background: var(--field); font-size: 12px; color: var(--muted); }
+.point { display: grid; justify-items: center; gap: 2px; padding: 11px 4px 10px; border: 1px solid var(--saved-line); border-radius: 11px; background: var(--saved-tile); font-size: 12px; color: var(--ink); }
 .point strong { font-size: 14px; font-weight: 620; color: var(--ink); white-space: nowrap; }
-.point .icon { color: var(--soft-ink); }
-.point:hover, .point[aria-expanded="true"] { border-color: var(--active-line); }
+.point .icon { color: var(--saved-ink); }
+.point.missing:hover, .point:hover, .point[aria-expanded="true"] { border-color: var(--active-line); }
 .point[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--active-line); }
-.point.missing { border-style: dashed; background: transparent; }
+.point.missing { border: 1px dashed var(--field-line); background: transparent; color: var(--muted); }
+.point.missing .icon { color: var(--soft-ink); }
 .point.missing strong { color: var(--link); }
 .points + form .entry-row { border-bottom: 0; }
 .points + form .form-footer { min-height: 0; padding-top: 4px; }
