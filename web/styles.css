@@ -104,11 +104,9 @@ small, .stat-label { font-size: 13px; }
 .card-head, .form-footer, .field-intro, .entry-row, .chart-heading, .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .card-head { margin-bottom: 9px; }
 .entry-state { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; font-weight: 560; }
-.entry-state.saved { padding: 4px 11px 4px 8px; border-radius: 20px; background: #2c7a41; color: #fff; }
 .entry-card.saved { border-color: var(--saved-line); background: var(--saved); }
 .entry-card.saved .entry-row { border-color: var(--saved-row); }
 .entry-card h2 { margin-right: auto; }
-.entry-state.partial { padding: 4px 11px; border-radius: 20px; background: var(--rate-2); color: var(--rate-ink); }
 .fold { display: inline-flex; align-items: center; gap: 3px; padding: 4px 0; color: var(--muted); font-size: 13px; font-weight: 560; }
 .fold .icon { width: 16px; }
 .fold[aria-expanded="true"] .icon { transform: rotate(180deg); }
@@ -124,7 +122,6 @@ small, .stat-label { font-size: 13px; }
 .points + form .entry-row { border-bottom: 0; }
 .points + form .form-footer { min-height: 0; padding-top: 4px; }
 .saved-note { margin-top: 12px; }
-.entry-state .icon { width: 14px; }
 .entry-row { min-height: 77px; border-bottom: 1px solid var(--line); padding: 14px 0; gap: 10px; }
 .field-intro { justify-content: flex-start; gap: 12px; }
 .field-intro h3 { font-size: 15px; font-weight: 620; line-height: 1.4; }

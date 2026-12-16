@@ -129,16 +129,15 @@ function entryCard() {
   const logged = entry ? ids.filter(id => entry[id] !== undefined).length : 0;
   const complete = logged === ids.length;
   const shown = !entry || editing === "all" ? ids : ids.filter(id => id === editing);
-  const status = complete ? icon("check") + "Saved" : entry ? `${logged} of ${ids.length} saved` : "New entry";
   const all = editing === "all";
-  return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state ${complete ? "saved" : entry ? "partial" : ""}">${status}</span>
+  return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state"></span>
       ${entry ? `<button class="fold" data-action="edit-all" aria-expanded="${all}">${all ? "Close" : "Edit all"}${icon("down")}</button>` : ""}</div>
     ${entry && !all ? `<div class="points">${ids.map(id =>
       `<button class="point ${entry[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>` : ""}
     ${shown.length ? `<form id="entry">${shown.map(id => field(id, controls[id][0], controls[id][1](entry?.[id]))).join("")}
       <div class="form-footer"><div id="save-message" class="feedback" role="status"></div>
         <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div></form>` :
-      `<p class="feedback saved-note" role="status">${escape(message || "Tap a value to change it.")}</p>`}
+      `<p class="saved-note"><small>Tap a value to change it.</small><span class="sr-only" role="status">${escape(message)}</span></p>`}
   </section>`;
 }
 
@@ -368,7 +367,6 @@ root.addEventListener("input", event => {
   dirty = true;
   const form = document.getElementById("entry");
   form.elements.hours?.setCustomValidity("");
-  document.getElementById("entry-state").className = "entry-state";
   form.closest(".entry-card").classList.remove("saved");
   setFeedback("entry-state", "Unsaved");
   setFeedback("save-message", "");
