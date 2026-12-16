@@ -11,12 +11,11 @@ let stage = "login";
 let challenge;
 let view = "checkin";
 let day = dayKey();
-let entries = [];
-let allEntries;
+let entries; // Every saved entry, oldest first. Undefined until the first load.
+let loadedAt = 0;
 let habit = "sleepMinutes";
 let period = 30;
 let pending = 0;
-let isLoading = false;
 let loadError = "";
 let message = "";
 let dirty = false;
@@ -154,7 +153,7 @@ function readForm(form) {
 }
 
 function trends() {
-  const range = entries.filter(e => e.date >= offset(day, 1 - period) && e[habit] !== undefined);
+  const range = entries.filter(e => e.date >= offset(day, 1 - period) && e.date <= day && e[habit] !== undefined);
   const stat = summary(range, habit);
   const first = offset(day, 1 - period);
   return `<section class="card trends-card"><div class="card-head"><h2>Habit history</h2><label class="period-label"><span class="sr-only">Chart range</span><select id="period">
@@ -170,10 +169,10 @@ function trends() {
 }
 
 function entriesTable() {
-  if (!allEntries.length) return '<section class="card table-card"><p class="empty-copy">Your saved check-ins will appear here.</p></section>';
+  if (!entries.length) return '<section class="card table-card"><p class="empty-copy">Your saved check-ins will appear here.</p></section>';
   const columns = Object.entries(habits);
   let month = "";
-  const rows = [...allEntries].reverse().map(e => {
+  const rows = [...entries].reverse().map(e => {
     const heading = e.date.slice(0, 7) === month ? "" :
       `<tr class="month"><th colspan="${columns.length + 1}" scope="colgroup">${shortDate(e.date, {month: "long", year: "numeric"})}</th></tr>`;
     month = e.date.slice(0, 7);
@@ -195,69 +194,77 @@ function renderJournal() {
   const table = view === "entries";
   const title = table ? "All entries" : trend ? "Your habit trends" : "Evening check-in";
   const subtitle = !table ? (trend ? "Period ending " : "") + shortDate(day, {weekday: "long", day: "numeric", month: "long"}) :
-    allEntries?.length ? `${allEntries.length} ${allEntries.length === 1 ? "day" : "days"} logged since ${shortDate(allEntries[0].date, {day: "numeric", month: "long", year: "numeric"})}` : "Every saved check-in";
+    entries?.length ? `${entries.length} ${entries.length === 1 ? "day" : "days"} logged since ${shortDate(entries[0].date, {day: "numeric", month: "long", year: "numeric"})}` : "Every saved check-in";
   root.innerHTML = `${header()}<main id="main" class="journal-shell">
     <section class="hero"><div class="hero-inner"><h1>${title}</h1>
       <p>${subtitle}</p></div>
       ${table ? "" : dateControls()}</section>
-    ${isLoading || (table && !allEntries && !loadError) ? '<div class="card status-card" role="status">Opening your entries…</div>' :
-      loadError ? `<div class="card status-card" role="alert">${escape(loadError)} <button class="text-btn" data-action="reload">Try again</button></div>` :
+    ${loadError ? `<div class="card status-card" role="alert">${escape(loadError)} <button class="text-btn" data-action="reload">Try again</button></div>` :
+      !entries ? '<div class="card status-card" role="status">Opening your entries…</div>' :
       table ? entriesTable() : trend ? trends() : entryCard()}
   </main>`;
-  mountChart(document.getElementById("chart"), entries, day, period, habit);
+  mountChart(document.getElementById("chart"), entries || [], day, period, habit);
 }
 
 // The API returns up to 366 days at a time. Go back until a year has no entries.
-async function loadAllEntries() {
-  const ticket = ++pending;
-  allEntries = undefined;
-  isLoading = false;
-  loadError = "";
-  renderJournal();
-  try {
-    let found = [];
-    for (let to = dayKey(); ; to = offset(to, -366)) {
-      const page = (await entriesRequest("/entries?" + new URLSearchParams({from: offset(to, -365), to}))).entries;
-      if (ticket !== pending) return;
-      if (!page.length) break;
-      found = page.concat(found);
-    }
-    allEntries = found;
-  } catch (error) {
-    if (ticket !== pending) return;
-    if (error.status === 401) return expiredSession();
-    loadError = error.message || "Your entries could not be loaded.";
+async function fetchEntries(onFirstYear) {
+  let found = [];
+  for (let to = dayKey(); ; to = offset(to, -366)) {
+    const year = (await entriesRequest("/entries?" + new URLSearchParams({from: offset(to, -365), to}))).entries;
+    if (!year.length) return found;
+    found = year.concat(found);
+    if (found.length === year.length) onFirstYear?.(found);
   }
-  if (view === "entries") renderJournal();
 }
 
 async function loadJournal() {
   const ticket = ++pending;
-  const from = offset(day, -364);
-  isLoading = true;
+  entries = undefined;
   loadError = "";
   message = "";
   dirty = false;
   renderJournal();
   try {
-    const data = (await entriesRequest("/entries?" + new URLSearchParams({from, to: day}))).entries;
+    // Show the latest year right away. Older ones follow.
+    const found = await fetchEntries(year => {
+      if (ticket !== pending) return;
+      entries = year;
+      renderJournal();
+    });
     if (ticket !== pending) return;
-    entries = data;
+    loadedAt = Date.now();
+    if (entries?.length === found.length) return;
+    entries = found;
+    if (!dirty) renderJournal();
   } catch (error) {
     if (ticket !== pending) return;
     if (error.status === 401) return expiredSession();
-    entries = [];
+    entries = undefined;
     loadError = error.message || "Your entries could not be loaded.";
+    renderJournal();
   }
-  isLoading = false;
-  renderJournal();
+}
+
+// Picks up changes from your other devices without getting in the way.
+async function refreshEntries() {
+  if (!entries || dirty || saving || Date.now() - loadedAt < 60000) return;
+  const ticket = ++pending;
+  loadedAt = Date.now();
+  try {
+    const found = await fetchEntries();
+    if (ticket !== pending || dirty || saving || JSON.stringify(found) === JSON.stringify(entries)) return;
+    entries = found;
+    renderJournal();
+  } catch (error) {
+    // Keep showing the saved copy. The next refresh or save reports lasting problems.
+    if (ticket === pending && error.status === 401 && !dirty) expiredSession();
+  }
 }
 
 function expiredSession() {
   ++pending;
   dirty = false;
-  entries = [];
-  allEntries = undefined;
+  entries = undefined;
   forgetCloudSession();
   auth = {...auth, username: null, needsSetup: false};
   renderLogin("login", "Your session has ended. Sign in to open your journal.");
@@ -267,7 +274,7 @@ function canLeave() {
   return !dirty || window.confirm("Discard your unsaved changes for " + shortDate(day) + "?");
 }
 
-async function selectDay(next, nextView = view, edit = null) {
+function selectDay(next, nextView = view, edit = null) {
   if (saving || !next || !/^\d{4}-\d{2}-\d{2}$/.test(next) || next > dayKey()) {
     const picker = document.getElementById("day");
     if (picker) picker.value = day;
@@ -281,7 +288,10 @@ async function selectDay(next, nextView = view, edit = null) {
   day = next;
   view = nextView;
   editing = edit;
-  await loadJournal();
+  dirty = false;
+  message = "";
+  renderJournal();
+  refreshEntries();
 }
 
 function setFeedback(id, text) {
@@ -301,20 +311,18 @@ root.addEventListener("click", async event => {
     dirty = false;
     message = "";
     editing = null;
-    const reload = view === "entries" || loadError;
     view = page;
-    if (page === "entries") await loadAllEntries();
-    else if (reload) await loadJournal();
-    else renderJournal();
+    renderJournal();
+    refreshEntries();
   } else if (metric) {
     habit = metric;
     renderJournal();
     root.querySelector('[data-habit="' + metric + '"]').focus({preventScroll: true});
   } else if (delta) {
     const next = offset(day, Number(delta));
-    await selectDay(next > dayKey() ? dayKey() : next);
+    selectDay(next > dayKey() ? dayKey() : next);
   } else if (target) {
-    await selectDay(target, "checkin", point || "all");
+    selectDay(target, "checkin", point || "all");
   } else if (point || action === "edit-all") {
     if (!canLeave()) return;
     const next = point || "all";
@@ -324,20 +332,19 @@ root.addEventListener("click", async event => {
     renderJournal();
     root.querySelector(point ? `[data-point="${point}"]` : '[data-action="edit-all"]').focus({preventScroll: true});
   } else if (action === "today") {
-    await selectDay(dayKey());
+    selectDay(dayKey());
   } else if (action === "logout" && canLeave()) {
     try {
       await signOut(auth.mode);
       ++pending;
       dirty = false;
-      entries = [];
-      allEntries = undefined;
+      entries = undefined;
       view = "checkin";
       auth = {...auth, username: null, needsSetup: false};
       renderLogin();
     } catch (error) { window.alert(error.message); }
   } else if (action === "reload" && canLeave()) {
-    await (view === "entries" ? loadAllEntries() : loadJournal());
+    await loadJournal();
   } else if (action === "restart") {
     await boot();
   } else if (action === "forgot" || action === "back") {
@@ -403,6 +410,7 @@ root.addEventListener("submit", async event => {
     return renderJournal();
   }
   saving = true;
+  ++pending; // A refresh that is still running would bring back the old values.
   form.inert = true;
   setFeedback("save-message", "Saving…");
   try {
@@ -431,7 +439,7 @@ root.addEventListener("submit", async event => {
 
 window.addEventListener("themechange", () => {
   unmountChart();
-  mountChart(document.getElementById("chart"), entries, day, period, habit);
+  mountChart(document.getElementById("chart"), entries || [], day, period, habit);
 });
 
 // Close the settings menu like any other menu.
@@ -450,10 +458,11 @@ document.addEventListener("keydown", event => {
 let shownToday = dayKey();
 document.addEventListener("visibilitychange", () => {
   const today = dayKey();
-  if (document.hidden || today === shownToday) return;
-  const wasToday = day === shownToday;
+  if (document.hidden || !auth.username) return;
+  const move = today !== shownToday && day === shownToday && !dirty && !saving;
   shownToday = today;
-  if (auth.username && wasToday && !dirty && !saving) selectDay(today);
+  if (move) selectDay(today);
+  else refreshEntries();
 });
 
 window.addEventListener("beforeunload", event => {
