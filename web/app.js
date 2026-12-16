@@ -20,7 +20,7 @@ let loadError = "";
 let message = "";
 let dirty = false;
 let saving = false;
-let editing = null; // The one habit being changed on a saved day.
+let editing = null; // The one habit being changed.
 
 function header() {
   const nav = `<nav aria-label="Journal">
@@ -126,16 +126,14 @@ const controls = {
 function entryCard() {
   const entry = entries.find(e => e.date === day);
   const ids = Object.keys(habits);
-  const logged = entry ? ids.filter(id => entry[id] !== undefined).length : 0;
-  const complete = logged === ids.length;
-  const shown = !entry ? ids : ids.filter(id => id === editing);
+  const complete = ids.every(id => entry?.[id] !== undefined);
   return `<section class="card entry-card ${complete ? "saved" : ""}"><div class="card-head"><h2>Daily entry</h2><span id="entry-state" class="entry-state"></span></div>
-    ${entry ? `<div class="points">${ids.map(id =>
-      `<button class="point ${entry[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>` : ""}
-    ${shown.length ? `<form id="entry">${shown.map(id => field(id, controls[id][0], controls[id][1](entry?.[id]))).join("")}
-      <div class="form-footer"><div id="save-message" class="feedback" role="status"></div>
-        <button class="primary" type="submit">${icon("check")}${entry ? "Save changes" : "Save entry"}</button></div></form>` :
-      `<p class="saved-note"><small>Tap a value to change it.</small><span class="sr-only" role="status">${escape(message)}</span></p>`}
+    <div class="points">${ids.map(id =>
+      `<button class="point ${entry?.[id] === undefined ? "missing" : ""}" data-point="${id}" aria-expanded="${editing === id}">${icon(habits[id].icon)}<span>${habits[id].label}</span><strong>${entry?.[id] === undefined ? "Add" : escape(id === "waterBand" ? waterLabels[entry[id]] : valueText(id, entry[id]))}</strong></button>`).join("")}</div>
+    ${editing ? `<form id="entry">${field(editing, controls[editing][0], controls[editing][1](entry?.[editing]))}
+      <div class="form-footer"><div id="save-message" class="feedback" role="status"><span class="sr-only">${escape(message)}</span></div>
+        <button class="primary" type="submit">${icon("check")}Save</button></div></form>` :
+      `<p class="saved-note"><small>Tap a value to ${entry ? "change" : "add"} it.</small><span class="sr-only" role="status">${escape(message)}</span></p>`}
   </section>`;
 }
 
@@ -399,7 +397,7 @@ root.addEventListener("submit", async event => {
   }
   const changes = Object.entries(found).filter(([id, value]) => value !== saved?.[id]);
   if (!changes.length) {
-    if (!saved) return setFeedback("save-message", "Fill in at least one value.");
+    if (saved?.[editing] === undefined) return setFeedback("save-message", "Enter a value first.");
     dirty = false;
     editing = null;
     return renderJournal();
@@ -412,9 +410,15 @@ root.addEventListener("submit", async event => {
     const result = await entriesRequest("/entries/" + day, {...Object.fromEntries(changes), version: saved?.version || 0});
     entries = entries.filter(e => e.date !== day).concat(result).sort((a, b) => a.date.localeCompare(b.date));
     dirty = false;
-    editing = null;
-    message = changes.length === 1 ? habits[changes[0][0]].label + " saved." : "Entry saved for " + shortDate(day) + ".";
+    message = habits[editing].label + " saved.";
+    // After adding a value, go on with the next empty one.
+    const added = saved?.[editing] === undefined;
+    const ids = Object.keys(habits);
+    const after = [...ids.slice(ids.indexOf(editing)), ...ids];
+    const current = editing;
+    editing = added ? after.find(id => result[id] === undefined) || null : null;
     renderJournal();
+    root.querySelector(`[data-point="${editing || current}"]`).focus({preventScroll: true});
   } catch (error) {
     if (error.status === 401) return expiredSession();
     setFeedback("save-message", error.message);
