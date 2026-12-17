@@ -12,6 +12,7 @@ test("rates values from good (0) to bad (4)", () => {
   assert.deepEqual(rate("sport", [true, false]), [0, 4]);
   assert.deepEqual(rate("meat", [true, false]), [4, 0]);
   assert.deepEqual(rate("sweets", [true, false]), [4, 0]);
+  assert.deepEqual(rate("memes", [true, false]), [4, 0]);
   assert.deepEqual(rate("alcohol", [true, false]), [4, 0]);
   assert.equal(rating("coffeeCups", undefined), null);
 });

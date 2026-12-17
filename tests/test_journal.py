@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 
 from server import JournalHandler, list_entries, prepare, save_entry
 
-ENTRY = {"meat": False, "sweets": True, "alcohol": False, "sport": True, "sleepMinutes": 445, "waterBand": 2, "coffeeCups": 3, "version": 0}
+ENTRY = {"meat": False, "sweets": True, "memes": False, "alcohol": False, "sport": True, "sleepMinutes": 445, "waterBand": 2, "coffeeCups": 3, "version": 0}
 WINDOW = "/entries?from=2024-02-01&to=2024-03-01"
 
 

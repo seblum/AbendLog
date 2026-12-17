@@ -121,6 +121,7 @@ const controls = {
   meat: ["Did you eat meat?", value => segments("meat", yesNo, value, "Did you eat meat?")],
   sweets: ["Did you eat sweets?", value => segments("sweets", yesNo, value, "Did you eat sweets?")],
   alcohol: ["Did you drink alcohol?", value => segments("alcohol", yesNo, value, "Did you drink alcohol?")],
+  memes: ["Did you look at memes?", value => segments("memes", yesNo, value, "Did you look at memes?")],
 };
 
 function entryCard() {
@@ -143,7 +144,7 @@ function readForm(form) {
   const found = {};
   if (fields.get("hours") || fields.get("minutes")) found.sleepMinutes = Number(fields.get("hours")) * 60 + Number(fields.get("minutes"));
   for (const id of ["waterBand", "coffeeCups"]) if (fields.get(id)) found[id] = Number(fields.get(id));
-  for (const id of ["sport", "meat", "sweets", "alcohol"]) if (fields.has(id)) found[id] = fields.get(id) === "true";
+  for (const id of ["sport", "meat", "sweets", "alcohol", "memes"]) if (fields.has(id)) found[id] = fields.get(id) === "true";
   return found;
 }
 

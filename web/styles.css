@@ -106,7 +106,7 @@ small, .stat-label { font-size: 13px; }
 .entry-state { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; font-weight: 560; }
 .entry-card.saved { border-color: var(--saved-line); background: var(--saved); }
 .entry-card h2 { margin-right: auto; }
-.points { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-top: 14px; }
+.points { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin-top: 14px; }
 .point { display: grid; justify-items: center; gap: 2px; padding: 11px 4px 10px; border: 1px solid var(--saved-line); border-radius: 11px; background: var(--saved-tile); font-size: 12px; color: var(--ink); }
 .point strong { font-size: 14px; font-weight: 620; color: var(--ink); white-space: nowrap; }
 .point .icon { color: var(--saved-ink); }
@@ -232,4 +232,8 @@ canvas { display: block; width: 100%; }
   .entries-table thead th:nth-child(2) { width: 17%; }
   .full-chart { height: 192px; }
   .chart-foot { flex-wrap: wrap; gap: 4px; }
+}
+@media (max-width: 400px) {
+  .entries-table thead .icon { width: 18px; height: 18px; margin: 0 auto; }
+  .entries-table thead span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

@@ -6,6 +6,7 @@ export const habits = {
   meat: {label: "Meat", icon: "utensils"},
   sweets: {label: "Sweets", icon: "candy"},
   alcohol: {label: "Alcohol", icon: "glass"},
+  memes: {label: "Memes", icon: "meme"},
 };
 export const waterLabels = ["≤1 L", ">1 L", ">2 L", ">3 L", ">4 L"];
 export const waterRanges = ["0–1 L", "Over 1 to 2 L", "Over 2 to 3 L", "Over 3 to 4 L", "Over 4 L"];
@@ -45,7 +46,7 @@ export function summary(entries, habit) {
     const average = entries.reduce((sum, e) => sum + e.coffeeCups, 0) / entries.length;
     return {number: String(Math.round(average * 10) / 10), label: "Average cups per day"};
   }
-  const label = {sport: "Days with sport", meat: "Days with meat", sweets: "Days with sweets", alcohol: "Days with alcohol"}[habit];
+  const label = {sport: "Days with sport", meat: "Days with meat", sweets: "Days with sweets", memes: "Days with memes", alcohol: "Days with alcohol"}[habit];
   return {number: String(entries.filter(e => e[habit]).length), label};
 }
 
@@ -60,5 +61,6 @@ const ratings = {
   meat: value => value ? 4 : 0,
   sweets: value => value ? 4 : 0,
   alcohol: value => value ? 4 : 0,
+  memes: value => value ? 4 : 0,
 };
 export const rating = (habit, value) => value === undefined ? null : ratings[habit](value);
