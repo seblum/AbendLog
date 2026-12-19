@@ -80,7 +80,7 @@ class LocalJournalTest(unittest.TestCase):
     def test_calendar_boundaries_values_and_origin(self):
         self.setup_login()
         self.assertEqual(self.request("PUT", "/entries/2025-02-29", ENTRY)[0], 400)
-        for field, value in (("alcohol", 0), ("sport", None), ("waterBand", True), ("waterBand", 5), ("coffeeCups", 31), ("coffeeCups", None), ("sweets", None), ("sleepMinutes", 1441)):
+        for field, value in (("alcohol", 0), ("sport", 1), ("waterBand", True), ("waterBand", 5), ("coffeeCups", 31), ("sleepMinutes", 1441)):
             self.assertEqual(self.request("PUT", "/entries/2024-02-29", {**ENTRY, field: value})[0], 400)
         self.assertEqual(self.request("GET", "/entries?from=2023-01-01&to=2025-01-01")[0], 400)
         self.assertEqual(self.request("PUT", "/entries/2024-02-29", ENTRY, {"Origin": "https://another.example"})[0], 403)
@@ -94,6 +94,7 @@ class LocalJournalTest(unittest.TestCase):
         self.assertEqual(self.request("PUT", day, {"sweets": False, "version": 1})[:2], (200, {**first, "sweets": False, "version": 2}))
         self.assertEqual(self.request("PUT", day, {"coffeeCups": 0, "version": 2})[:2], (200, {**first, "coffeeCups": 0, "sweets": False, "version": 3}))
         self.assertEqual(self.request("PUT", day, {"coffeeCups": 4, "version": 2})[0], 409)
+        self.assertEqual(self.request("PUT", day, {"coffeeCups": None, "version": 3})[:2], (200, {"date": "2024-02-29", "sweets": False, "version": 4}))
         self.assertEqual(self.request("PUT", day, {"version": 3})[0], 400)
 
     def test_older_journal_keeps_its_entries_and_accepts_single_habits(self):

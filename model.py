@@ -32,14 +32,14 @@ YES_NO = ("meat", "sweets", "alcohol", "sport", "memes")
 
 
 def check_entry(day, body):
-    """Return the habits to save. Any of them can be left out, and then keep their saved value."""
+    """Return the habits to save. Left out, a habit keeps its saved value. None removes the value."""
     calendar_day(day)
     if not isinstance(body, dict):
         raise Problem(400, "Enter at least one habit.")
     entry = {}
     for field in YES_NO:
         if field in body:
-            if type(body[field]) is not bool:
+            if body[field] is not None and type(body[field]) is not bool:
                 raise Problem(400, f"Choose yes or no for {field}.")
             entry[field] = body[field]
     for field, maximum, message in (
@@ -48,7 +48,7 @@ def check_entry(day, body):
         ("coffeeCups", 30, "Enter between 0 and 30 cups of coffee."),
     ):
         if field in body:
-            entry[field] = whole_number(body[field], maximum, message)
+            entry[field] = None if body[field] is None else whole_number(body[field], maximum, message)
     if not entry:
         raise Problem(400, "Enter at least one habit.")
     return entry, whole_number(body.get("version"), 2**31 - 1, "Reload the entry before saving.")
