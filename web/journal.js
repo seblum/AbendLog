@@ -7,6 +7,7 @@ export const habits = {
   sweets: {label: "Sweets", icon: "candy"},
   alcohol: {label: "Alcohol", icon: "glass"},
   memes: {label: "Memes", icon: "meme"},
+  fluoride: {label: "Fluoride", icon: "toothbrush", sundays: true}, // Weekly elmex gelée.
 };
 export const waterLabels = ["≤1 L", ">1 L", ">2 L", ">3 L", ">4 L"];
 export const waterRanges = ["0–1 L", "Over 1 to 2 L", "Over 2 to 3 L", "Over 3 to 4 L", "Over 4 L"];
@@ -22,6 +23,7 @@ export function offset(day, count) {
   return dayKey(date);
 }
 export const shortDate = (key, options = {day: "numeric", month: "short"}) => asDate(key).toLocaleDateString("en-GB", options);
+export const isDue = (habit, day) => !habits[habit].sundays || asDate(day).getDay() === 0;
 export const fullDate = key => shortDate(key, {weekday: "long", day: "numeric", month: "long", year: "numeric"});
 function duration(minutes) {
   return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m";
@@ -46,7 +48,7 @@ export function summary(entries, habit) {
     const average = entries.reduce((sum, e) => sum + e.coffeeCups, 0) / entries.length;
     return {number: String(Math.round(average * 10) / 10), label: "Average cups per day"};
   }
-  const label = {sport: "Days with sport", meat: "Days with meat", sweets: "Days with sweets", memes: "Days with memes", alcohol: "Days with alcohol"}[habit];
+  const label = {sport: "Days with sport", meat: "Days with meat", sweets: "Days with sweets", memes: "Days with memes", fluoride: "Sundays with fluoride", alcohol: "Days with alcohol"}[habit];
   return {number: String(entries.filter(e => e[habit]).length), label};
 }
 
@@ -55,12 +57,13 @@ const steps = (value, limits) => limits.filter(limit => value > limit).length;
 const ratings = {
   // Hours away from 7 to 9 hours of sleep.
   sleepMinutes: value => steps(Math.max(420 - value, value - 540, 0), [0, 30, 60, 120]),
-  waterBand: value => [4, 2, 0, 0, 0][value],
+  waterBand: value => 4 - value,
   coffeeCups: value => steps(value, [1, 2, 3, 4]),
   sport: value => value ? 0 : 4,
   meat: value => value ? 4 : 0,
   sweets: value => value ? 4 : 0,
   alcohol: value => value ? 4 : 0,
   memes: value => value ? 4 : 0,
+  fluoride: value => value ? 0 : 4,
 };
 export const rating = (habit, value) => value === undefined ? null : ratings[habit](value);

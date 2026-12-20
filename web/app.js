@@ -1,7 +1,7 @@
 import {choosePassword, entriesRequest, forgetCloudSession, initialize, resetPassword, sendResetCode, signIn, signOut} from "./auth.js";
 import {mountChart, unmountChart} from "./chart.js";
 import {icon} from "./icons.js";
-import {dayKey, fullDate, habits, offset, rating, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
+import {dayKey, fullDate, habits, isDue, offset, rating, shortDate, summary, valueText, waterLabels, waterRanges} from "./journal.js";
 
 const root = document.getElementById("app");
 const brand = '<span class="brand"><img src="/assets/icon.svg" width="36" height="36" alt="">Abend<span>Log</span></span>';
@@ -92,7 +92,7 @@ function dateControls() {
   const delta = view === "trends" ? period : 1;
   return `<div class="date-tools">
     <button class="date-arrow" data-delta="${-delta}" aria-label="Previous ${delta === 1 ? "day" : "period"}">${icon("left")}</button>
-    <label class="date-picker">${icon("calendar")}<span>${shortDate(day, {day: "numeric", month: "short", year: "numeric"})}</span>
+    <label class="date-picker">${icon("calendar")}<span>${shortDate(day, {weekday: "short", day: "numeric", month: "short", year: "numeric"})}</span>
     <input type="date" id="day" aria-label="${view === "trends" ? "Period ending" : "Entry date"}" value="${day}" max="${dayKey()}"></label>
     <button class="date-arrow" data-delta="${delta}" aria-label="Next ${delta === 1 ? "day" : "period"}" ${day >= dayKey() ? "disabled" : ""}>${icon("right")}</button>
     ${day !== dayKey() ? '<button class="today-btn" data-action="today">Today</button>' : ""}
@@ -121,13 +121,15 @@ const controls = {
   sweets: {helper: "Did you eat sweets?", hint: tapAgain, control: yesNo},
   alcohol: {helper: "Did you drink alcohol?", hint: tapAgain, control: yesNo},
   memes: {helper: "Did you look at memes?", hint: tapAgain, control: yesNo},
+  fluoride: {helper: "Did you use the elmex gelée this week?", hint: tapAgain, control: yesNo},
 };
 
 const tileText = (id, value) => value === undefined ? "Add" : id === "waterBand" ? waterLabels[value] : valueText(id, value);
 
 function tiles() {
   const entry = entryFor(day);
-  return `<div class="points">${Object.entries(habits).map(([id, h]) =>
+  const due = Object.entries(habits).filter(([id]) => isDue(id, day));
+  return `<div class="points" style="--tiles: ${due.length}; --phone-tiles: ${due.length === 9 ? 3 : 4}">${due.map(([id, h]) =>
     `<button class="point" data-point="${id}" aria-expanded="${editing === id}" ${rated(id, entry?.[id])}>${icon(h.icon)}<span>${h.label}</span><strong>${escape(tileText(id, entry?.[id]))}</strong></button>`).join("")}</div>`;
 }
 
@@ -263,6 +265,7 @@ function entriesTable() {
     month = e.date.slice(0, 7);
     return `${heading}<tr><th scope="row"><button class="table-link" data-day="${e.date}" aria-label="Open ${fullDate(e.date)}">${shortDate(e.date, {weekday: "short", day: "numeric"})}</button></th>
       ${columns.map(([id]) => {
+        if (!isDue(id, e.date) && e[id] === undefined) return "<td></td>";
         const text = e[id] === undefined ? "–" : id === "waterBand" ? waterLabels[e[id]] : id === "coffeeCups" ? String(e[id]) : valueText(id, e[id]);
         return `<td class="rate-${rating(id, e[id]) ?? "none"}"><button data-day="${e.date}" data-point="${id}" aria-label="${habits[id].label} on ${fullDate(e.date)}: ${escape(text)}. Change">${escape(text)}</button></td>`;
       }).join("")}</tr>`;

@@ -14,7 +14,7 @@ Open the site and choose a password for the local `seblum` account. Returning vi
 
 The server listens on loopback. Personal entries, password hashes and sessions live in `.abendlog/journal.sqlite3`, excluded from Git. Stop the server before copying this file for a backup. Run `python3 server.py --reset-password` to change the local password and revoke existing sessions. Use `--port` and `--database` for a separate local instance.
 
-Sleep is stored in minutes. Water is stored as a range. Pick the highest threshold you passed. Exactly 2 L belongs in the **>1 L** range. Coffee is a number of cups from 0 to 30. Sport, meat, sweets, alcohol and memes each take an explicit yes or no. Each value is saved as soon as you choose it. Choose it again to remove it. Saving an existing date updates it, and simultaneous edits raise a conflict so you can reload the latest version.
+Sleep is stored in minutes. Water is stored as a range. Pick the highest threshold you passed. Exactly 2 L belongs in the **>1 L** range. Coffee is a number of cups from 0 to 30. Sport, meat, sweets, alcohol and memes each take an explicit yes or no. Fluoride, the weekly elmex gelée, is asked on Sundays. Each value is saved as soon as you choose it. Choose it again to remove it. Saving an existing date updates it, and simultaneous edits raise a conflict so you can reload the latest version.
 
 ## Service and infrastructure
 
