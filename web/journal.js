@@ -57,7 +57,7 @@ const steps = (value, limits) => limits.filter(limit => value > limit).length;
 const ratings = {
   // Hours away from 7 to 9 hours of sleep.
   sleepMinutes: value => steps(Math.max(420 - value, value - 540, 0), [0, 30, 60, 120]),
-  waterBand: value => 4 - value,
+  waterBand: value => [4, 3, 1, 0, 0][value],
   coffeeCups: value => steps(value, [1, 2, 3, 4]),
   sport: value => value ? 0 : 4,
   meat: value => value ? 4 : 0,
