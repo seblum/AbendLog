@@ -100,7 +100,7 @@ small, .stat-label { font-size: 13px; }
 .card h2 { font: 400 28px/1.22 var(--serif); letter-spacing: -.035em; }
 .card-head, .field-intro, .entry-row, .chart-heading, .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .card-head { margin-bottom: 9px; }
-.points { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin-top: 14px; }
+.points { display: grid; grid-template-columns: repeat(var(--tiles), 1fr); gap: 7px; margin-top: 14px; }
 .point { display: grid; justify-items: center; gap: 2px; padding: 11px 4px 10px; border: 1px dashed var(--field-line); border-radius: 11px; font-size: 12px; color: var(--muted); }
 .point .icon { color: var(--soft-ink); }
 [data-rate="0"] { --rate: var(--rate-0); }
@@ -225,14 +225,15 @@ canvas { display: block; width: 100%; }
   .entries-table thead .icon { display: block; margin: 0 auto 2px; }
   .entries-table td, .entries-table tbody [scope="row"] { height: 34px; padding: 0 1px; }
   .entries-table td button { padding: 6px 0; }
-  .points { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .points { grid-template-columns: repeat(var(--phone-tiles), 1fr); gap: 6px; }
   .entries-table .table-link { font-size: 12px; }
   .entries-table thead th:first-child { width: 15%; }
   .entries-table thead th:nth-child(2) { width: 17%; }
+  .entries-table thead th:nth-child(3) { width: 9.5%; }
   .full-chart { height: 192px; }
   .chart-foot { flex-wrap: wrap; gap: 4px; }
 }
-@media (max-width: 400px) {
+@media (max-width: 570px) {
   .entries-table thead .icon { width: 18px; height: 18px; margin: 0 auto; }
   .entries-table thead span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     digest TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL
 );
 """
-HABITS = ("sleepMinutes", "waterBand", "coffeeCups", "meat", "sweets", "alcohol", "sport", "memes")
+HABITS = ("sleepMinutes", "waterBand", "coffeeCups", "meat", "sweets", "alcohol", "sport", "memes", "fluoride")
 ENTRIES = f"""
 CREATE TABLE entries (
     username TEXT NOT NULL, date TEXT NOT NULL, {", ".join(name + " INTEGER" for name in HABITS)},
