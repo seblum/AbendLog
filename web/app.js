@@ -121,7 +121,7 @@ const controls = {
   sweets: {helper: "Did you eat sweets?", hint: tapAgain, control: yesNo},
   alcohol: {helper: "Did you drink alcohol?", hint: tapAgain, control: yesNo},
   memes: {helper: "Did you look at memes?", hint: tapAgain, control: yesNo},
-  adult: {helper: "Did you watch adult content?", hint: tapAgain, control: yesNo},
+  adult: {helper: "Did you watch NSFW content?", hint: tapAgain, control: yesNo},
   fluoride: {helper: "Did you use the elmex gelée this week?", hint: tapAgain, control: yesNo},
 };
 
