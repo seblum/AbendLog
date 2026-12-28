@@ -28,7 +28,7 @@ def date_range(params):
     return start.isoformat(), end.isoformat()
 
 
-YES_NO = ("meat", "sweets", "alcohol", "sport", "memes", "fluoride")
+YES_NO = ("meat", "sweets", "alcohol", "sport", "memes", "adult", "fluoride")
 
 
 def check_entry(day, body):
