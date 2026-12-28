@@ -8,6 +8,7 @@ const paths = {
   activity: '<path d="M2 12h5l3-8 4 16 3-8h5"/>',
   utensils: '<path d="M5 3v5a3 3 0 0 0 6 0V3M8 3v18m11 0V3c-3 2-4 6-4 11h4"/>',
   toothbrush: '<path d="M2.5 12h10.5v5H4a1.5 1.5 0 0 1-1.5-1.5ZM13 14.5h8.5M3.5 12V6.5h8V12M6.2 6.5V12M8.8 6.5V12"/>',
+  private: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/><path d="M4.5 4.5l15 15"/>',
   meme: '<circle cx="12" cy="12" r="9"/><path d="M7.5 13.5h9a4.5 4.5 0 0 1-9 0ZM8 9.5 9.5 8.5 11 9.5M13 9.5l1.5-1 1.5 1"/>',
   candy: '<circle cx="12" cy="8.5" r="6.5"/><path d="M12 15v7M12 8.5a2 2 0 0 1 2-2 2.5 2.5 0 0 1 1 4.5 4 4 0 0 1-6.5-2"/>',
   glass: '<path d="M7 3h10l1 6a6 6 0 1 1-12 0l1-6Zm5 13v5m-4 0h8M6.5 8h11"/>',

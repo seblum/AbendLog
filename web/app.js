@@ -121,6 +121,7 @@ const controls = {
   sweets: {helper: "Did you eat sweets?", hint: tapAgain, control: yesNo},
   alcohol: {helper: "Did you drink alcohol?", hint: tapAgain, control: yesNo},
   memes: {helper: "Did you look at memes?", hint: tapAgain, control: yesNo},
+  adult: {helper: "Did you watch NSFW content?", hint: tapAgain, control: yesNo},
   fluoride: {helper: "Did you use the elmex gelée this week?", hint: tapAgain, control: yesNo},
 };
 
@@ -129,7 +130,7 @@ const tileText = (id, value) => value === undefined ? "Add" : id === "waterBand"
 function tiles() {
   const entry = entryFor(day);
   const due = Object.entries(habits).filter(([id]) => isDue(id, day));
-  return `<div class="points" style="--tiles: ${due.length}; --phone-tiles: ${due.length === 9 ? 3 : 4}">${due.map(([id, h]) =>
+  return `<div class="points" style="--tiles: ${due.length === 10 ? 5 : due.length}; --phone-tiles: ${due.length === 10 ? 5 : due.length % 3 ? 4 : 3}">${due.map(([id, h]) =>
     `<button class="point" data-point="${id}" aria-expanded="${editing === id}" ${rated(id, entry?.[id])}>${icon(h.icon)}<span>${h.label}</span><strong>${escape(tileText(id, entry?.[id]))}</strong></button>`).join("")}</div>`;
 }
 
